@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bouée — self-hosted support thread</title>
+<meta name="description" content="A self-hosted support thread for your household or your small team. One Python file, one SQLite file, no dependencies.">
+<!-- Open Graph / aperçus de lien (Discord, Reddit, Matrix, X) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bouée">
+<meta property="og:title" content="Bouée — self-hosted support thread">
+<meta property="og:description" content="A self-hosted support thread for your household or your small team. One Python file, one SQLite file, no dependencies.">
+<meta property="og:url" content="https://reyju.codeberg.page/bouee/">
+<meta property="og:image" content="https://reyju.codeberg.page/bouee/2-sav.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://reyju.codeberg.page/bouee/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Bouée","applicationCategory":"BusinessApplication","operatingSystem":"Linux (Docker)","description":"A private support thread between people and the small team helping them. One Python file, one SQLite file, no dependencies.","url":"https://reyju.codeberg.page/bouee/","codeRepository":"https://codeberg.org/reyju/bouee","license":"https://spdx.org/licenses/MIT.html","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%9F%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark light;
+    --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e;
+    --accent: #58a6ff; --border: #30363d; --card: #161b22;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #ffffff; --fg: #1f2328; --muted: #656d76;
+            --accent: #0969da; --border: #d0d7de; --card: #f6f8fa; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 64px 24px 80px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .mark { font-weight: 650; letter-spacing: -0.01em; }
+  .langues { display: flex; gap: 4px; }
+  .langues button {
+    background: none; border: 1px solid transparent; color: var(--muted);
+    font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+  }
+  .langues button[aria-pressed="true"] { color: var(--fg); border-color: var(--border); }
+  .langues button:hover { color: var(--accent); }
+  h1 { font-size: 40px; line-height: 1.15; letter-spacing: -0.02em; margin: 48px 0 12px; }
+  .lede { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 60ch; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
+  .btn {
+    display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none;
+    font-size: 15px; font-weight: 550; border: 1px solid var(--border); color: var(--fg);
+    transition: border-color .15s, color .15s, transform .15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { color: #fff; filter: brightness(1.08); }
+  @media (prefers-color-scheme: light) { .btn.primary { color: #fff; } }
+  figure { margin: 0 0 16px; }
+  video {
+    width: 100%; height: auto; display: block; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--card);
+  }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 10px; text-align: center; }
+  .film { margin-bottom: 56px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .09em;
+       color: var(--muted); font-weight: 600; margin: 0 0 20px; }
+  .points { display: grid; gap: 24px; margin-bottom: 56px; }
+  .point h3 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
+  .point p { margin: 0; color: var(--muted); }
+  .galerie { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 56px; }
+  .galerie figure { margin: 0; }
+  .galerie a { display: block; }
+  .galerie img { width: 100%; height: auto; display: block; border: 1px solid var(--border);
+                 border-radius: 8px; background: var(--card); }
+  .galerie figcaption { font-size: 12.5px; margin-top: 8px; }
+  @media (max-width: 620px) { .galerie { grid-template-columns: 1fr; } }
+  pre {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 0 0 56px;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .chiffres { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 56px; }
+  .chiffre strong { display: block; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+  .chiffre span { font-size: 13px; color: var(--muted); }
+  footer { border-top: 1px solid var(--border); padding-top: 24px; color: var(--muted); font-size: 14px; }
+  footer a { color: var(--muted); }
+  footer a:hover { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="mark">Bouée</span>
+    <div class="langues" role="group" aria-label="Language">
+      <button type="button" data-langue="en" aria-pressed="true">EN</button>
+      <button type="button" data-langue="fr" aria-pressed="false">FR</button>
+    </div>
+  </header>
+
+  <h1 data-en="A support thread that stays on your server"
+      data-fr="Un fil de support qui reste sur votre serveur">A support thread that stays on your server</h1>
+
+  <p class="lede"
+     data-en="One Python file, one SQLite file, no dependencies. Bouée gives every person in a household or a small team a private thread with whoever handles support — and gives that person one list."
+     data-fr="Un fichier Python, un fichier SQLite, aucune dépendance. Bouée donne à chaque personne d'un foyer ou d'une petite équipe un fil privé avec celui qui assure le support — et à celui-ci une seule liste.">One Python file, one SQLite file, no dependencies. Bouée gives every person in a household or a small team a private thread with whoever handles support — and gives that person one list.</p>
+
+  <div class="actions">
+    <a class="btn primary" href="https://codeberg.org/reyju/bouee"
+       data-en="View the source" data-fr="Voir le code">View the source</a>
+    <a class="btn" href="https://codeberg.org/reyju/bouee/src/branch/main/INSTALL.md"
+       data-en="Installation" data-fr="Installation">Installation</a>
+  </div>
+
+  <figure class="film">
+    <video controls autoplay muted loop playsinline poster="capture.png"
+           aria-label="Bouée in use — 18 seconds">
+      <source src="bouee-demo.mp4" type="video/mp4">
+    </video>
+    <figcaption
+      data-en="18 seconds: replying to a case, then switching the whole interface to French."
+      data-fr="18 secondes : répondre à un cas, puis basculer toute l'interface en français.">18 seconds: replying to a case, then switching the whole interface to French.</figcaption>
+  </figure>
+
+  <h2 data-en="Why it is small" data-fr="Pourquoi c'est petit"></h2>
+  <div class="points">
+    <div class="point">
+      <h3 data-en="Nothing to install alongside" data-fr="Rien à installer à côté">Nothing to install alongside</h3>
+      <p data-en="Python standard library only. No framework, no ORM, no package that breaks on a Tuesday."
+         data-fr="Bibliothèque standard de Python uniquement. Aucun framework, aucun ORM, aucun paquet qui casse un mardi.">Python standard library only. No framework, no ORM, no package that breaks on a Tuesday.</p>
+    </div>
+    <div class="point">
+      <h3 data-en="A backup is a copy" data-fr="Une sauvegarde, c'est une copie">A backup is a copy</h3>
+      <p data-en="Everything lives in one SQLite file. Copy it, and you have your data back — no dump, no export, no second container."
+         data-fr="Tout tient dans un seul fichier SQLite. On le copie, on a ses données — pas de dump, pas d'export, pas de second conteneur.">Everything lives in one SQLite file. Copy it, and you have your data back — no dump, no export, no second container.</p>
+    </div>
+    <div class="point">
+      <h3 data-en="Four languages, one preference each" data-fr="Quatre langues, une préférence par personne">Four languages, one preference each</h3>
+      <p data-en="French, German, Italian and English. Each person reads and writes in their own language, stored per account."
+         data-fr="Français, allemand, italien et anglais. Chacun lit et écrit dans sa langue, enregistrée par compte.">French, German, Italian and English. Each person reads and writes in their own language, stored per account.</p>
+    </div>
+  </div>
+
+  <h2 data-en="The two sides" data-fr="Les deux côtés"></h2>
+  <div class="galerie">
+    <figure>
+      <a href="1-utilisateur.png" target="_blank" rel="noopener">
+        <img src="1-utilisateur.png" loading="lazy"
+             data-alt-en="The person's side: their own cases, one thread each."
+             data-alt-fr="Côté personne : ses propres cas, un fil chacun."
+             alt="The person's side: their own cases, one thread each.">
+      </a>
+      <figcaption data-en="The person's side" data-fr="Côté personne">The person's side</figcaption>
+    </figure>
+    <figure>
+      <a href="2-sav.png" target="_blank" rel="noopener">
+        <img src="2-sav.png" loading="lazy"
+             data-alt-en="The support side: one list, every case."
+             data-alt-fr="Côté S.A.V. : une seule liste, tous les cas."
+             alt="The support side: one list, every case.">
+      </a>
+      <figcaption data-en="The support side" data-fr="Côté S.A.V.">The support side</figcaption>
+    </figure>
+    <figure>
+      <a href="3-config-fr.png" target="_blank" rel="noopener">
+        <img src="3-config-fr.png" loading="lazy"
+             data-alt-en="Settings, shown in French."
+             data-alt-fr="Les réglages, en français."
+             alt="Settings, shown in French.">
+      </a>
+      <figcaption data-en="Settings — en français" data-fr="Les réglages — en français">Settings — en français</figcaption>
+    </figure>
+  </div>
+
+  <h2 data-en="Run it" data-fr="Le lancer"></h2>
+<pre><code>git clone https://codeberg.org/reyju/bouee
+docker build -t bouee:demo bouee/app
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo</code></pre>
+
+  <div class="chiffres">
+    <div class="chiffre"><strong>2 400</strong><span data-en="lines of Python" data-fr="lignes de Python">lines of Python</span></div>
+    <div class="chiffre"><strong>0</strong><span data-en="external packages" data-fr="paquet externe">external packages</span></div>
+    <div class="chiffre"><strong>403</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
+    <div class="chiffre"><strong>MIT</strong><span data-en="license" data-fr="licence">license</span></div>
+  </div>
+
+  <footer>
+    <span data-en="Built for a home lab. Works for a small team."
+          data-fr="Fait pour un labo domestique. Convient à une petite équipe.">Built for a home lab. Works for a small team.</span>
+    — <a href="https://codeberg.org/reyju/bouee">codeberg.org/reyju/bouee</a>
+  </footer>
+
+</div>
+<script>
+(function () {
+  var CLE = 'bouee-page-langue';
+
+  function appliquer(langue) {
+    document.documentElement.lang = langue;
+    document.querySelectorAll('[data-en][data-fr]').forEach(function (el) {
+      el.textContent = el.getAttribute('data-' + langue);
+    });
+    document.querySelectorAll('img[data-alt-en]').forEach(function (img) {
+      var alt = img.getAttribute('data-alt-' + langue);
+      if (alt) img.setAttribute('alt', alt);
+    });
+    document.querySelectorAll('.langues button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.langue === langue));
+    });
+    try { localStorage.setItem(CLE, langue); } catch (e) {}
+  }
+
+  document.querySelectorAll('.langues button').forEach(function (b) {
+    b.addEventListener('click', function () { appliquer(b.dataset.langue); });
+  });
+
+  // The browser's own preference first, then the stored choice, then English.
+  var choisi = null;
+  try { choisi = localStorage.getItem(CLE); } catch (e) {}
+  var langue = choisi ||
+    ((navigator.language || 'en').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en');
+  appliquer(langue);
+})();
+</script>
+</body>
+</html>
