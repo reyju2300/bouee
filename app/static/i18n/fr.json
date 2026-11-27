@@ -235,5 +235,12 @@
  "— messages à lire": "— messages à lire",
  "← Conversations": "← Conversations",
  "← Conversations en cours": "← Conversations en cours",
- "← Tableau de bord": "← Tableau de bord"
+ "← Tableau de bord": "← Tableau de bord",
+ "Service momentanément indisponible, réessayez dans un instant.": "Service momentanément indisponible, réessayez dans un instant.",
+ "au moins une boîte est requise": "au moins une boîte est requise",
+ "boîte hors de votre périmètre": "boîte hors de votre périmètre",
+ "boîte inconnue : ": "boîte inconnue : ",
+ "ce jeton n'a pas le droit de clore": "ce jeton n'a pas le droit de clore",
+ "la réouverture est désactivée — ouvrez un nouveau sujet": "la réouverture est désactivée — ouvrez un nouveau sujet",
+ "étiquette inconnue : ": "étiquette inconnue : "
 }

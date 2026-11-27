@@ -215,7 +215,27 @@ def ips_proxy():
 RATE_PER_MIN = 30
 SAV_LABEL = "Le S.A.V."
 _OWNER = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+# user -> timestamps of the last requests, one minute
 _rate = {}
+RATE_PLAFOND = 512       # beyond this many remembered identities, purge the idle ones
+
+
+def _purger_rate(now):
+    """Forget the identities idle for a whole window.
+
+    The map had no ceiling: one key per identity stayed forever, with
+    timestamps no lookup would ever use again. An anonymous caller cannot
+    create keys — the identity comes from the proxy — but this code is
+    published, and the reader who flags an unbounded map is right.
+    """
+    for k in [k for k, v in _rate.items() if not v or now - v[-1] >= 60]:
+        del _rate[k]
+    # Forgetting the idle ones is not enough: a burst of fresh identities would
+    # leave the map above its ceiling. Drop the oldest entries until it holds.
+    exces = len(_rate) - RATE_PLAFOND
+    if exces > 0:
+        for k in sorted(_rate, key=lambda c: _rate[c][-1])[:exces]:
+            del _rate[k]
 
 
 def _secret(name, default=""):
@@ -1127,6 +1147,8 @@ class Handler(BaseHTTPRequestHandler):
             return False
         seen.append(now)
         _rate[user] = seen
+        if len(_rate) > RATE_PLAFOND:
+            _purger_rate(now)
         return True
 
     def _boites_lues(self, ident):

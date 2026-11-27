@@ -235,5 +235,12 @@
  "— messages à lire": " — messaggi da leggere",
  "← Conversations": "← Conversazioni",
  "← Conversations en cours": "← Conversazioni aperte",
- "← Tableau de bord": "← Dashboard"
+ "← Tableau de bord": "← Dashboard",
+ "Service momentanément indisponible, réessayez dans un instant.": "Servizio temporaneamente non disponibile, riprova tra un istante.",
+ "au moins une boîte est requise": "è richiesta almeno una casella",
+ "boîte hors de votre périmètre": "casella fuori dal tuo perimetro",
+ "boîte inconnue : ": "casella sconosciuta: ",
+ "ce jeton n'a pas le droit de clore": "questo token non può chiudere",
+ "la réouverture est désactivée — ouvrez un nouveau sujet": "la riapertura è disattivata — apri una nuova richiesta",
+ "étiquette inconnue : ": "etichetta sconosciuta: "
 }

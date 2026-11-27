@@ -235,5 +235,12 @@
  "— messages à lire": " — unread messages",
  "← Conversations": "← Conversations",
  "← Conversations en cours": "← Open conversations",
- "← Tableau de bord": "← Dashboard"
+ "← Tableau de bord": "← Dashboard",
+ "Service momentanément indisponible, réessayez dans un instant.": "Service temporarily unavailable, please try again in a moment.",
+ "au moins une boîte est requise": "at least one box is required",
+ "boîte hors de votre périmètre": "box outside your scope",
+ "boîte inconnue : ": "unknown box: ",
+ "ce jeton n'a pas le droit de clore": "this token is not allowed to close",
+ "la réouverture est désactivée — ouvrez un nouveau sujet": "reopening is disabled — open a new request",
+ "étiquette inconnue : ": "unknown label: "
 }

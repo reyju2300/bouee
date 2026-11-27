@@ -126,6 +126,16 @@
       '; path=/; max-age=34560000; samesite=lax';
   }
 
+  // The <title> and the `lang` attribute are French in the markup: both are set
+  // here, once the dictionary is loaded, from `data-titre` on <html>. Without
+  // this, the browser tab and the screen-reader label stayed French in three
+  // languages — the page body was translated, the tab was not.
+  function appliquerTitre() {
+    document.documentElement.lang = langue;
+    const cle = document.documentElement.getAttribute('data-titre');
+    if (cle) document.title = T(cle).trim();
+  }
+
   window.i18n = {
     get langue() { return langue; },
     T,
@@ -133,12 +143,14 @@
       await charger(code);
       memoriserCookie(code);
       parcourir(document.body);
+      appliquerTitre();
       observer();
     },
     async demarrer() {
       const code = lireCookie(COOKIE) || LANGUE_PAGE;
       await charger(code);
       parcourir(document.body);
+      appliquerTitre();
       observer();
       // The server remains the source of truth: a preference saved from
       // another machine fixes a missing or stale cookie. One request, once.

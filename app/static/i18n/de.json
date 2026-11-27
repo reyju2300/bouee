@@ -235,5 +235,12 @@
  "— messages à lire": " — ungelesene Nachrichten",
  "← Conversations": "← Konversationen",
  "← Conversations en cours": "← Laufende Konversationen",
- "← Tableau de bord": "← Dashboard"
+ "← Tableau de bord": "← Dashboard",
+ "Service momentanément indisponible, réessayez dans un instant.": "Dienst vorübergehend nicht verfügbar, bitte versuchen Sie es gleich noch einmal.",
+ "au moins une boîte est requise": "mindestens ein Postfach ist erforderlich",
+ "boîte hors de votre périmètre": "Postfach außerhalb Ihres Bereichs",
+ "boîte inconnue : ": "unbekanntes Postfach: ",
+ "ce jeton n'a pas le droit de clore": "dieses Token darf nicht schließen",
+ "la réouverture est désactivée — ouvrez un nouveau sujet": "das Wiederöffnen ist deaktiviert — eröffnen Sie ein neues Anliegen",
+ "étiquette inconnue : ": "unbekannte Bezeichnung: "
 }
