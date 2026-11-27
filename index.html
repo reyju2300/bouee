@@ -6,7 +6,7 @@
 <title>Bouée — self-hosted support thread</title>
 <meta name="description" content="A self-hosted support thread for your household or your small team. One Python file, one SQLite file, no dependencies.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%9F%3C/text%3E%3C/svg%3E">
-<style> 
+<style>
   :root {
     color-scheme: dark light;
     --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e;
@@ -33,7 +33,7 @@
   .langues button:hover { color: var(--accent); }
   h1 { font-size: 40px; line-height: 1.15; letter-spacing: -0.02em; margin: 48px 0 12px; }
   .lede { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 60ch; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 48px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 40px; }
   .btn {
     display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none;
     font-size: 15px; font-weight: 550; border: 1px solid var(--border); color: var(--fg);
@@ -43,15 +43,25 @@
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .btn.primary:hover { color: #fff; filter: brightness(1.08); }
   @media (prefers-color-scheme: light) { .btn.primary { color: #fff; } }
-  img.capture {
+  figure { margin: 0 0 16px; }
+  video {
     width: 100%; height: auto; display: block; border: 1px solid var(--border);
-    border-radius: 12px; margin-bottom: 56px;
+    border-radius: 12px; background: var(--card);
   }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 10px; text-align: center; }
+  .film { margin-bottom: 56px; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .09em;
        color: var(--muted); font-weight: 600; margin: 0 0 20px; }
   .points { display: grid; gap: 24px; margin-bottom: 56px; }
   .point h3 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
   .point p { margin: 0; color: var(--muted); }
+  .galerie { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 56px; }
+  .galerie figure { margin: 0; }
+  .galerie a { display: block; }
+  .galerie img { width: 100%; height: auto; display: block; border: 1px solid var(--border);
+                 border-radius: 8px; background: var(--card); }
+  .galerie figcaption { font-size: 12.5px; margin-top: 8px; }
+  @media (max-width: 620px) { .galerie { grid-template-columns: 1fr; } }
   pre {
     background: var(--card); border: 1px solid var(--border); border-radius: 10px;
     padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 0 0 56px;
@@ -90,9 +100,15 @@
        data-en="Installation" data-fr="Installation">Installation</a>
   </div>
 
-  <img class="capture" src="capture.png" alt="Bouée — the support inbox: open cases, one per person."
-       data-alt-en="Bouée — the support inbox: open cases, one per person."
-       data-alt-fr="Bouée — la boîte du support : les cas ouverts, un par personne.">
+  <figure class="film">
+    <video controls autoplay muted loop playsinline poster="capture.png"
+           aria-label="Bouée in use — 18 seconds">
+      <source src="bouee-demo.mp4" type="video/mp4">
+    </video>
+    <figcaption
+      data-en="18 seconds: replying to a case, then switching the whole interface to French."
+      data-fr="18 secondes : répondre à un cas, puis basculer toute l'interface en français.">18 seconds: replying to a case, then switching the whole interface to French.</figcaption>
+  </figure>
 
   <h2 data-en="Why it is small" data-fr="Pourquoi c'est petit"></h2>
   <div class="points">
@@ -113,15 +129,46 @@
     </div>
   </div>
 
+  <h2 data-en="The two sides" data-fr="Les deux côtés"></h2>
+  <div class="galerie">
+    <figure>
+      <a href="1-utilisateur.png" target="_blank" rel="noopener">
+        <img src="1-utilisateur.png" loading="lazy"
+             data-alt-en="The person's side: their own cases, one thread each."
+             data-alt-fr="Côté personne : ses propres cas, un fil chacun."
+             alt="The person's side: their own cases, one thread each.">
+      </a>
+      <figcaption data-en="The person's side" data-fr="Côté personne">The person's side</figcaption>
+    </figure>
+    <figure>
+      <a href="2-sav.png" target="_blank" rel="noopener">
+        <img src="2-sav.png" loading="lazy"
+             data-alt-en="The support side: one list, every case."
+             data-alt-fr="Côté S.A.V. : une seule liste, tous les cas."
+             alt="The support side: one list, every case.">
+      </a>
+      <figcaption data-en="The support side" data-fr="Côté S.A.V.">The support side</figcaption>
+    </figure>
+    <figure>
+      <a href="3-config-fr.png" target="_blank" rel="noopener">
+        <img src="3-config-fr.png" loading="lazy"
+             data-alt-en="Settings, shown in French."
+             data-alt-fr="Les réglages, en français."
+             alt="Settings, shown in French.">
+      </a>
+      <figcaption data-en="Settings — en français" data-fr="Les réglages — en français">Settings — en français</figcaption>
+    </figure>
+  </div>
+
   <h2 data-en="Run it" data-fr="Le lancer"></h2>
 <pre><code>git clone https://codeberg.org/reyju/bouee
-cd bouee &amp;&amp; cp .env.example .env
-docker compose up -d</code></pre>
+docker build -t bouee:demo bouee/app
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo</code></pre>
 
   <div class="chiffres">
     <div class="chiffre"><strong>2 400</strong><span data-en="lines of Python" data-fr="lignes de Python">lines of Python</span></div>
     <div class="chiffre"><strong>0</strong><span data-en="external packages" data-fr="paquet externe">external packages</span></div>
-    <div class="chiffre"><strong>400</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
+    <div class="chiffre"><strong>403</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
     <div class="chiffre"><strong>MIT</strong><span data-en="license" data-fr="licence">license</span></div>
   </div>
 
@@ -141,11 +188,10 @@ docker compose up -d</code></pre>
     document.querySelectorAll('[data-en][data-fr]').forEach(function (el) {
       el.textContent = el.getAttribute('data-' + langue);
     });
-    var img = document.querySelector('img.capture');
-    if (img) {
+    document.querySelectorAll('img[data-alt-en]').forEach(function (img) {
       var alt = img.getAttribute('data-alt-' + langue);
       if (alt) img.setAttribute('alt', alt);
-    }
+    });
     document.querySelectorAll('.langues button').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.langue === langue));
     });
