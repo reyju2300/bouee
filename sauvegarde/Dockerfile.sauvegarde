@@ -1,21 +1,21 @@
-# Bouée — outil de sauvegarde.
+# Bouée — backup tool.
 #
-# Image séparée, minuscule : Python (déjà utilisé par l'application) + `age`.
-# Elle n'est jamais démarrée par un `docker compose up` : le service porte
-# `profiles: ["outils"]`, on l'invoque à la demande avec
+# A separate, tiny image: Python (already used by the application) plus `age`.
+# It is never started by a `docker compose up`: the service carries
+# `profiles: ["outils"]`, so it is invoked on demand with
 # `docker compose run --rm sauvegarde`.
 FROM python:3.13-alpine
 
-# `age` chiffre ; `tini` récolte les processus enfants et évite les zombies
-# quand le conteneur est lancé plusieurs fois de suite par un cron.
+# `age` does the encryption; `tini` reaps child processes and avoids zombies
+# when the container is run several times in a row by a scheduler.
 RUN apk add --no-cache age tini
 
 WORKDIR /outil
 COPY sauvegarde.py /outil/sauvegarde.py
 
-# Pas de USER ici, volontairement : le dossier de réception appartient à
-# l'administrateur du NAS, et un uid arbitraire n'y écrirait pas. Le
-# durcissement vient d'ailleurs — aucun réseau, système de fichiers en lecture
-# seule, capacités retirées (voir le service dans docker-compose.yml).
+# No USER here, deliberately: the destination folder belongs to the NAS
+# administrator, and an arbitrary uid could not write into it. Hardening comes
+# from elsewhere — no network, read-only filesystem, dropped capabilities (see
+# the service in docker-compose.yml).
 
 ENTRYPOINT ["/sbin/tini", "--", "python3", "/outil/sauvegarde.py"]

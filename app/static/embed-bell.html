@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bouée — notifications</title>
 <style>
-  /* Pastille seule, à la taille exacte de celle du clair/sombre (44×44).
-     Aucune zone morte : le cadre est transparent et ne contient qu'un lien.
-     Le clic ouvre la page des messages dans la fenêtre entière (`_top`).
-     Un panneau déroulant serait impossible ici : une iframe, même transparente,
-     capte tous les clics de sa zone — mesuré le 2026-11-26. */
+  /* Badge alone, at the exact size of the light/dark one (44×44).
+     No dead zone: the frame is transparent and holds only a link.
+     The click opens the messages page in the whole window (`_top`).
+     A dropdown panel would be impossible here: an iframe, even transparent,
+     captures every click in its area — measured on 2026-11-26. */
   html,body{margin:0;padding:0;background:transparent;height:100%;overflow:hidden;
             font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  /* Deux jeux de couleurs, calqués sur la pastille clair/sombre du tableau de
-     bord (--jrl-pill-*). Le thème arrive par l'URL (`?theme=clair`), parce
-     qu'une iframe ne peut pas lire le thème de sa page hôte : c'est le CSS du
-     dashboard qui choisit laquelle des deux iframes afficher. */
+  /* Two colour sets, modelled on the light/dark pill of the dashboard
+     (--jrl-pill-*). The theme comes in through the URL (`?theme=clair`),
+     because an iframe cannot read the theme of its host page: it is the
+     dashboard CSS that chooses which of the two iframes to show. */
   :root{--pill-bg:rgba(255,255,255,.09);--pill-line:rgba(255,255,255,.14);
         --pill-hover:rgba(255,255,255,.16);--pill-icon:#f5f5f7}
   body.theme-clair{--pill-bg:rgba(255,255,255,.92);--pill-line:rgba(0,0,0,.09);
@@ -34,7 +34,7 @@
          background:#e5484d;color:#fff;font-size:10px;font-weight:700;line-height:18px;
          text-align:center;padding:0 4px;box-shadow:0 0 0 2px rgba(0,0,0,.22);
          display:none;transform-origin:center}
-  /* Un pouls lent, pas un clignotement : le badge signale sans agresser. */
+  /* A slow pulse, not a blink: the badge signals without shouting. */
   @keyframes pouls{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.13);opacity:.82}}
   #badge.actif{display:block;animation:pouls 2.6s ease-in-out infinite}
   @media (prefers-reduced-motion:reduce){#badge.actif{animation:none}}
@@ -43,7 +43,7 @@
 </head>
 <body>
 <script>
-  // Le thème vient de l'URL (le dashboard ne peut pas le pousser autrement).
+  // The theme comes from the URL (the dashboard cannot push it otherwise).
   document.body.className = 'theme-' +
     (new URLSearchParams(location.search).get('theme') === 'clair' ? 'clair' : 'sombre');
 </script>
@@ -67,7 +67,7 @@ async function rafraichir() {
     cloche.title = n
       ? n + (n > 1 ? ' notifications à lire' : ' notification à lire')
       : 'Rien à lire';
-  } catch (e) { /* réseau indisponible : la pastille reste neutre */ }
+  } catch (e) { /* network unavailable: the badge stays neutral */ }
 }
 
 rafraichir();

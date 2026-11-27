@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bouée — annonces</title>
 <style>
-  /* Page destinée à une iframe dans un tableau de bord. Fond transparent,
-     aucune dépendance au dashboard : tout vient de /api/notifs. */
+  /* Page meant for an iframe inside a dashboard. Transparent background,
+     no dependency on the dashboard: everything comes from /api/notifs. */
   html,body{margin:0;padding:0;background:transparent;overflow:auto;
             font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   .ann{display:flex;gap:.7rem;align-items:flex-start;background:#3a2f12;
@@ -33,7 +33,7 @@ const date = (ts) => new Date(ts * 1000).toLocaleDateString('fr-CH');
 async function charger() {
   try {
     const r = await fetch('/api/notifs', {credentials: 'same-origin'});
-    if (!r.ok) return;                       // pas de session : on ne montre rien
+    if (!r.ok) return;                       // no session: show nothing
     const d = await r.json();
     zone.textContent = '';
     if (!d.annonces || !d.annonces.length) { document.body.style.display = 'none'; return; }
@@ -58,7 +58,7 @@ async function charger() {
       bloc.append(txt, btn);
       zone.append(bloc);
     }
-  } catch (e) { /* réseau indisponible : on ne casse pas la page hôte */ }
+  } catch (e) { /* network unavailable: the host page is not broken */ }
 }
 charger();
 setInterval(charger, 120000);

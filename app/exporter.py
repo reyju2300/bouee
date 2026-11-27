@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
-"""Exporteur Prometheus pour Bouée — fil de support privé.
+"""Prometheus exporter for Bouée — private support thread.
 
-Rôle unique : lire la base de Bouée et publier des compteurs sur `obs_net`,
-pour que Prometheus les attrape par nom de conteneur. Il ne parle pas à
-l'application, ne publie aucun port et n'accepte aucune identité : c'est un
-lecteur de fichier qui parle Prometheus, rien d'autre.
+Single role: read Bouée's database and publish counters on `obs_net`, so that
+Prometheus scrapes them by container name. It does not talk to the application,
+publishes no port and accepts no identity: it is a file reader that speaks
+Prometheus, nothing more.
 
-Pourquoi une copie de la base : elle est en mode WAL et appartient à l'uid du
-conteneur Bouée (10001). Ouvrir un WAL en lecture seule échoue
-(`attempt to write a readonly database`) et demanderait des droits d'écriture
-sur `data/`, qu'on ne veut pas donner. On copie db + wal + shm dans /tmp, on
-interroge la copie, on jette : quelques dizaines de Ko par lecture.
+Why it copies the database: the database runs in WAL mode and belongs to Bouée's
+container uid (10001). Opening a WAL read-only fails ("attempt to write a
+readonly database") and would require write access on `data/`, which is not
+something we want to grant. So db + wal + shm are copied to /tmp, the copy is
+queried, the copy is discarded: a few tens of kilobytes per read.
 
-L'isolation de Bouée est préservée : cet exporteur n'est PAS sur `edge_bouee`,
-il ne peut donc pas joindre l'application. Il ne lit qu'un fichier monté en
-lecture seule.
+Bouée's isolation is preserved: this exporter is NOT on `edge_bouee`, so it
+cannot reach the application. It only reads a file mounted read-only.
 
-Schéma v2 : `conversations` (un sujet, dans une boîte) et `messages`
-(rattachés à `conv_id`). Les noms de métriques existants sont conservés pour
-ne pas casser le tableau de bord ni les règles d'alerte ; `bouee_threads_total`
-compte désormais les conversations OUVERTES.
+Schema v2: `conversations` (one subject, inside a box) and `messages` (attached
+to `conv_id`). The existing metric names are kept so the dashboard and the alert
+rules do not break; `bouee_threads_total` now counts OPEN conversations.
 """
 import os
 import shutil
@@ -31,12 +29,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 DB = os.environ.get("BOUEE_DB", "/data/bouee.db")
 PORT = int(os.environ.get("PORT", "9101"))
 
-# Une seule lecture par intervalle, quel que soit le nombre de scrapes : deux
-# Prometheus (ou un scrape manuel) ne doivent pas multiplier les copies.
+# One read per interval, whatever the number of scrapes: two Prometheus
+# servers (or a manual scrape) must not multiply the copies.
 _CACHE = {"at": 0.0, "text": None}
 CACHE_S = 10
 
-# Sans réponse = conversation OUVERTE dont le dernier message vient de l'utilisateur.
+# Unanswered = OPEN conversation whose last message comes from the user.
 SANS_REPONSE = """
     SELECT c.id, c.box, c.topic, m.created_at
     FROM conversations c
@@ -47,7 +45,7 @@ SANS_REPONSE = """
 
 
 def lire():
-    """Interroge une copie de la base. Lève si la base est absente ou illisible."""
+    """Query a copy of the database. Raises if it is missing or unreadable."""
     if not os.path.exists(DB):
         raise FileNotFoundError(f"base absente : {DB}")
     tmp = tempfile.mkdtemp(prefix="bouee-exporter-")
@@ -94,53 +92,53 @@ def lire():
 
 
 def _label(v):
-    """Échappe une valeur d'étiquette Prometheus."""
+    """Escape a Prometheus label value."""
     return str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
 
 
 def rendre(m, erreur=None):
     lignes = [
-        "# HELP bouee_threads_total Conversations ouvertes, toutes boites confondues",
+        "# HELP bouee_threads_total Open conversations, all boxes",
         "# TYPE bouee_threads_total gauge",
         f"bouee_threads_total {m.get('ouvertes', 0)}",
-        "# HELP bouee_conversations_total Conversations par boite et par etat",
+        "# HELP bouee_conversations_total Conversations per box and status",
         "# TYPE bouee_conversations_total gauge",
     ]
     for r in m.get("etats", []):
         lignes.append(f'bouee_conversations_total{{box="{_label(r["box"])}",'
                       f'status="{_label(r["status"])}"}} {r["n"]}')
     lignes += [
-        "# HELP bouee_messages_total Messages en base, par role de l'auteur",
+        "# HELP bouee_messages_total Messages in the database, per author role",
         "# TYPE bouee_messages_total counter",
         f'bouee_messages_total{{role="user"}} {m.get("user", 0)}',
         f'bouee_messages_total{{role="sav"}} {m.get("sav", 0)}',
         f'bouee_messages_total{{role="agent"}} {m.get("agent", 0)}',
-        "# HELP bouee_messages_by_topic Messages par etiquette",
+        "# HELP bouee_messages_by_topic Messages per label",
         "# TYPE bouee_messages_by_topic gauge",
     ]
     for etiquette, n in sorted(m.get("etiquettes", {}).items()):
         lignes.append(f'bouee_messages_by_topic{{topic="{_label(etiquette)}"}} {n}')
     lignes += [
-        "# HELP bouee_messages_last_hour Messages recus sur la derniere heure",
+        "# HELP bouee_messages_last_hour Messages received in the last hour",
         "# TYPE bouee_messages_last_hour gauge",
         f"bouee_messages_last_hour {m.get('derniere_heure', 0)}",
-        "# HELP bouee_unanswered_threads Conversations ouvertes dont le dernier message vient de l'utilisateur",
+        "# HELP bouee_unanswered_threads Open conversations whose last message comes from the user",
         "# TYPE bouee_unanswered_threads gauge",
         f"bouee_unanswered_threads {m.get('non_repondus', 0)}",
-        "# HELP bouee_oldest_unanswered_seconds Attente de la plus vieille conversation sans reponse",
+        "# HELP bouee_oldest_unanswered_seconds Wait time of the oldest unanswered conversation",
         "# TYPE bouee_oldest_unanswered_seconds gauge",
         f"bouee_oldest_unanswered_seconds {m.get('attente', 0)}",
-        "# HELP bouee_database_bytes Taille du fichier de base",
+        "# HELP bouee_database_bytes Database file size",
         "# TYPE bouee_database_bytes gauge",
         f"bouee_database_bytes {m.get('taille', 0)}",
-        "# HELP bouee_exporter_up 1 si la derniere lecture de la base a reussi",
+        "# HELP bouee_exporter_up 1 if the last database read succeeded",
         "# TYPE bouee_exporter_up gauge",
         f"bouee_exporter_up {0 if erreur else 1}",
     ]
     if erreur:
-        # Une erreur ne casse pas le scrape : Prometheus garde les series
-        # precedentes et `bouee_exporter_up` dit ce qui se passe.
-        lignes.append(f'# erreur="{erreur[:120]}"')
+        # An error does not break the scrape: Prometheus keeps the previous
+        # series, and `bouee_exporter_up` says what is going on.
+        lignes.append(f'# error="{erreur[:120]}"')
     return "\n".join(lignes) + "\n"
 
 
@@ -150,7 +148,7 @@ def corps():
         return _CACHE["text"]
     try:
         texte = rendre(lire())
-    except Exception as e:  # base absente, schema inattendu, copie impossible
+    except Exception as e:  # missing database, unexpected schema, copy failed
         texte = rendre({}, erreur=f"{type(e).__name__}: {e}")
     _CACHE.update(at=now, text=texte)
     return texte
@@ -170,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def log_message(self, *a):  # pas de bruit dans les journaux du conteneur
+    def log_message(self, *a):  # no noise in the container logs
         pass
 
 

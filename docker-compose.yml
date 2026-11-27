@@ -1,15 +1,16 @@
 # =============================================================================
-# Stack `bouee` — fil privé entre chaque utilisateur et le S.A.V.
+# `bouee` stack — private thread between each user and the support team.
 #
-# Un seul conteneur, aucun port publié : il n'est joignable que par Traefik,
-# sur traefik_net. La base est un fichier SQLite dans ./data (bind mount),
-# donc la sauvegarde est une copie de dossier, sans second conteneur à tenir.
+# One container, no published port: it is reachable only through Traefik, on
+# traefik_net. The database is an SQLite file in ./data (bind mount), so a backup
+# is a folder copy, with no second container to maintain.
 #
-# Règles du parc appliquées ici :
-#   - aucune valeur secrète dans ce fichier ni dans .env ;
-#   - tout secret passe par un Docker secret (fichier 600 sur l'hôte) ;
-#   - chaque variable obligatoire est écrite ${VAR:?} pour échouer au démarrage
-#     plutôt que de partir avec une valeur vide.
+# House rules applied here:
+#   - no secret value in this file nor in .env;
+#   - every secret goes through a Docker secret (600 file on the host) —
+#     except the SMTP password, injected by `env_file` (see the note below);
+#   - every mandatory variable is written ${VAR:?} so that start-up fails
+#     instead of running with an empty value.
 # =============================================================================
 
 services:
@@ -18,72 +19,81 @@ services:
     build:
       context: ${BOUEE_ROOT:?}/app
       dockerfile: Dockerfile
-    image: bouee:1.12.0
+    image: bouee:1.12.3
     container_name: bouee
     restart: unless-stopped
-    # Secrets (mot de passe SMTP). Le fichier peut rester vide : `env_file` ne
-    # fait qu'injecter ce qu'il contient, et l'envoi de mail est désactivé par
-    # défaut dans les réglages. Ne jamais versionner ce fichier.
+    # Secrets (SMTP password). The file may stay empty: `env_file` only injects
+    # what it contains, and mail sending is disabled by default in the settings.
+    # Never commit this file. Note: this is an env file, not a Docker secret —
+    # the password is therefore visible to `docker inspect`, i.e. to whoever
+    # already has the Docker daemon.
     env_file:
       - ./secrets.env
-    # ── Durcissement ────────────────────────────────────────────────────────
-    # Le système de fichiers de l'image est monté en LECTURE SEULE : le code ne
-    # peut plus être modifié par un processus compromis. L'application n'écrit
-    # que dans /data (volume) et dans /tmp (tmpfs) — vérifié le 2026-11-26 en
-    # lançant l'application avec son répertoire de code en `a-w` : /health, la
-    # liste, l'écriture d'un message et la recherche fonctionnent, et aucun
-    # `__pycache__` n'apparaît.
+    # ── Hardening ───────────────────────────────────────────────────────────
+    # The image filesystem is mounted READ-ONLY: the code can no longer be
+    # modified by a compromised process. The application writes only into /data
+    # (volume) and /tmp (tmpfs) — verified on 2026-11-26 by running the
+    # application with its code directory in `a-w`: /health, the list, writing a
+    # message and search all work, and no `__pycache__` appears.
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
-    # Une fuite de threads (ThreadingHTTPServer en crée un par requête) ne doit
-    # pas pouvoir saturer le NAS.
+    # A thread leak (ThreadingHTTPServer creates one per request) must not be
+    # able to saturate the NAS.
     pids_limit: 200
     environment:
       - TZ=${TZ:?}
       - PORT=8000
       - BOUEE_DB=/data/bouee.db
       - BOUEE_INDEX=/app/static/index.html
-      # Indispensable avec `read_only` : sans cela Python tente d'écrire ses
-      # .pyc dans /app et échoue à chaque démarrage.
+      # Mandatory with `read_only`: without it Python tries to write its .pyc
+      # files into /app and fails on every start.
       - PYTHONDONTWRITEBYTECODE=1
       - SAV_GROUPS=${SAV_GROUPS:?}
-      # Langues de l'interface, séparées par des virgules. La première sert de
-      # repli quand la préférence d'un utilisateur n'est pas disponible.
-      # `en` seul par défaut : une installation neuve n'a rien à configurer, et
-      # le sélecteur de langue disparaît tant qu'il n'y a qu'une seule langue.
+      # Interface languages, comma-separated. The first is the fallback when a
+      # user's preference is not available. `en` alone by default: a fresh
+      # install has nothing to configure, and the language picker disappears
+      # while only one language is configured.
       - BOUEE_LANGUES=${BOUEE_LANGUES:-en}
-      # normal (défaut) : événements métier et erreurs, pas les lectures de
-      # polling. debug : tout, avec les requêtes. quiet : erreurs seulement.
+      # normal (default): business events and errors, not polling reads.
+      # debug: everything, with requests. quiet: errors only.
       - BOUEE_LOG=${BOUEE_LOG:-normal}
-      # SMTP : les paramètres non secrets vivent dans .env, le mot de passe
-      # dans secrets.env (injecté par env_file ci-dessus).
+      # Identity: ONLY these hosts may designate the user through a header.
+      # Resolved through Docker DNS, re-resolved when a comparison fails.
+      # "-" or empty = no header is trusted, only a token authenticates.
+      # Default `traefik`: the proxy is the only one setting Remote-User.
+      - BOUEE_PROXYS=${BOUEE_PROXYS:-traefik}
+      # Listener reserved for machine agents (bouee_agent network): token
+      # mandatory, headers ignored. 0 disables this second listener.
+      - BOUEE_PORT_AGENT=${BOUEE_PORT_AGENT:-8001}
+      # SMTP: non-secret settings live in .env, the password in secrets.env
+      # (injected by the env_file above).
       - BOUEE_SMTP_HOST=${BOUEE_SMTP_HOST:-}
       - BOUEE_SMTP_PORT=${BOUEE_SMTP_PORT:-587}
       - BOUEE_SMTP_USER=${BOUEE_SMTP_USER:-}
       - BOUEE_SMTP_FROM=${BOUEE_SMTP_FROM:-}
-      # Noms d'en-têtes d'identité. Défaut = Authelia / authentik / oauth2-proxy.
-      # Pour un Keycloak : X-Forwarded-User, X-Forwarded-Groups, X-Forwarded-Email.
+      # Identity header names. Default = Authelia / authentik / oauth2-proxy.
+      # For Keycloak: X-Forwarded-User, X-Forwarded-Groups, X-Forwarded-Email.
       - BOUEE_HDR_USER=${BOUEE_HDR_USER:-Remote-User}
       - BOUEE_HDR_GROUPS=${BOUEE_HDR_GROUPS:-Remote-Groups}
       - BOUEE_HDR_NAME=${BOUEE_HDR_NAME:-Remote-Name}
       - BOUEE_HDR_EMAIL=${BOUEE_HDR_EMAIL:-Remote-Email}
-      # Guichets et etiquettes. Format `id|libelle|groupes` separes par `;` pour
-      # les boites, `id|libelle` pour les etiquettes. Une boite definit QUI LIT ;
-      # une etiquette ne fait que qualifier le message. Defauts dans le code si vide.
+      # Boxes and labels. Format `id|label|groups` separated by `;` for boxes,
+      # `id|label` for labels. A box defines WHO READS; a label only qualifies
+      # the message. Defaults live in the code when empty.
       - "BOUEE_BOXES=${BOUEE_BOXES:-}"
       - "BOUEE_TOPICS=${BOUEE_TOPICS:-}"
-      # Tableau de bord d'ou l'on vient : sert au bouton « retour » de la page
-      # /notifs. Vide = aucun bouton, Bouee reste utilisable seule.
+      # Dashboard you came from: used by the "back" button of the /notifs page.
+      # Empty = no button, Bouée stays usable on its own.
       - "BOUEE_DASHBOARD_URL=${BOUEE_DASHBOARD_URL:-}"
-      # Jeton machine, INERTE tant que la variable est vide. Il ne se met pas
-      # ici : voir INSTALL.md § 6, via BOUEE_TOKEN_FILE + secret Docker.
+      # Machine token, INERT as long as the variable is empty. It does not go
+      # here: see INSTALL.md § 6, through BOUEE_TOKEN_FILE + a Docker secret.
     volumes:
       - ${BOUEE_ROOT:?}/data:/data
-    # Le réseau se référence par sa CLÉ (`edge_bouee`), pas par son nom externe :
-    # c'est la clé que Compose relie à l'entrée `networks:` de fin, et c'est
-    # `name:` qui porte le vrai nom Docker. Écrire `${BOUEE_NET}` ici ne marche
-    # que tant que le nom vaut exactement la clé — une renommage casserait tout.
+    # The network is referenced by its KEY (`edge_bouee`), not by its external
+    # name: that key is what Compose links to the trailing `networks:` entry, and
+    # `name:` carries the real Docker name. Writing `${BOUEE_NET}` here only
+    # works while the name equals the key exactly — a rename would break it.
     logging:
       driver: json-file
       options:
@@ -98,17 +108,17 @@ services:
       - "com.centurylinklabs.watchtower.monitor-only=true"
 
       - "traefik.enable=true"
-      # Réseau dédié : seul Traefik y est branché avec Bouée. Un conteneur
-      # compromis du parc (jellyfin, immich…) ne peut donc pas forger
-      # Remote-User et lire les fils de la famille.
+      # Dedicated network: only Traefik is attached with Bouée. A compromised
+      # container from the rest of the setup (jellyfin, immich…) therefore cannot
+      # forge Remote-User and read the household's threads.
       - "traefik.docker.network=${BOUEE_NET:?}"
       - "traefik.http.routers.bouee.rule=Host(`${BOUEE_HOST:?}`)"
       - "traefik.http.routers.bouee.entrypoints=websecure"
       - "traefik.http.routers.bouee.tls=true"
       - "traefik.http.routers.bouee.tls.certresolver=le-dns"
-      # Domaine du certificat : deux variables, sinon le compose n'est
-      # utilisable que sur un seul domaine. Laisser vide = certificat par défaut du
-      # résolveur (utile quand le routeur hérite d'un certificat déjà émis).
+      # Certificate domain: two variables, otherwise this compose file only works
+      # on a single domain. Leave empty = the resolver's default certificate
+      # (useful when the router inherits an already issued certificate).
       - "traefik.http.routers.bouee.tls.domains[0].main=${BOUEE_TLS_MAIN:-}"
       - "traefik.http.routers.bouee.tls.domains[0].sans=${BOUEE_TLS_SANS:-}"
       - "traefik.http.routers.bouee.middlewares=bouee-web@file"
@@ -124,21 +134,20 @@ services:
       retries: 3
 
   # ---------------------------------------------------------------------------
-  # Sauvegarde chiffrée, à la demande :
+  # Encrypted backup, on demand:
   #
   #     docker compose run --rm sauvegarde
   #
-  # `profiles` garantit qu'un `docker compose up -d` ne la démarre JAMAIS : elle
-  # n'a aucune raison de tourner en permanence. Aucun réseau, système de
-  # fichiers en lecture seule, volume de la base monté en lecture seule.
-  # L'arrêt de `bouee` n'est pas nécessaire : `sqlite3.backup()` produit un
-  # instantané cohérent même pendant les écritures.
+  # `profiles` guarantees a plain `docker compose up -d` NEVER starts it: it has
+  # no reason to run permanently. No network, read-only filesystem, database
+  # volume mounted read-only. Stopping `bouee` is not necessary:
+  # `sqlite3.backup()` produces a consistent snapshot even during writes.
   # ---------------------------------------------------------------------------
   sauvegarde:
     build:
       context: ${BOUEE_ROOT:?}/sauvegarde
       dockerfile: Dockerfile.sauvegarde
-    image: bouee-sauvegarde:1.0.0
+    image: bouee-sauvegarde:1.0.1
     container_name: bouee-sauvegarde
     profiles: ["outils"]
     network_mode: none
@@ -148,11 +157,11 @@ services:
     volumes:
       - ${BOUEE_ROOT:?}/data:/data:ro
       - ${BOUEE_ROOT:?}/sauvegarde/bouee-age.pub:/cle.pub:ro
-      # Dossier de réception : c'est lui qui reçoit les archives chiffrées.
+      # Destination folder: it receives the encrypted archives.
       - ${BOUEE_SORTIE:-./sauvegardes}:/sortie
     environment:
       - BOUEE_GARDER=${BOUEE_GARDER:-14}
-      # Chemin sur l'hôte, pour l'affichage seul : le conteneur ne voit que /sortie.
+      # Host path, for display only: the container only sees /sortie.
       - BOUEE_SORTIE_HOTE=${BOUEE_SORTIE:-}
     security_opt:
       - no-new-privileges:true
@@ -160,21 +169,21 @@ services:
       - ALL
 
   # ---------------------------------------------------------------------------
-  # Exporteur Prometheus. Séparé de l'application exprès : il ne parle pas à
-  # Bouée (il n'est pas sur edge_bouee), il lit `data/bouee.db` en lecture seule
-  # et publie du texte Prometheus sur obs_net. Rien à publier côté ports.
+  # Prometheus exporter. Kept apart from the application on purpose: it does not
+  # talk to Bouée (it is not on edge_bouee), it reads `data/bouee.db` read-only
+  # and publishes Prometheus text on obs_net. No port to publish.
   # ---------------------------------------------------------------------------
   exporter:
-    # Profil : ce service ne démarre JAMAIS sur un `up -d` ordinaire. Un nouvel
-    # arrivant n'a pas le réseau `obs_net`, et l'exiger pour une fonction de
-    # supervision optionnelle faisait échouer son tout premier lancement.
-    # Instance qui veut la supervision : `COMPOSE_PROFILES=supervision` dans
-    # `.env`, ou `docker compose --profile supervision up -d`.
+    # Profile: this service NEVER starts on a plain `up -d`. A newcomer does not
+    # have the `obs_net` network, and requiring it for an optional monitoring
+    # feature made their very first launch fail. An instance that wants
+    # monitoring sets `COMPOSE_PROFILES=supervision` in `.env`, or runs
+    # `docker compose --profile supervision up -d`.
     profiles: ["supervision"]
     build:
       context: ${BOUEE_ROOT:?}/app
       dockerfile: Dockerfile.exporter
-    image: bouee-exporter:1.1.2
+    image: bouee-exporter:1.1.3
     logging:
       driver: json-file
       options:
@@ -187,7 +196,7 @@ services:
       - PORT=9101
       - BOUEE_DB=/data/bouee.db
     volumes:
-      # lecture seule : l'exporteur ne doit jamais pouvoir écrire dans la base
+      # read-only: the exporter must never be able to write into the database
       - ${BOUEE_ROOT:?}/data:/data:ro
     networks:
       - obs_net
@@ -200,24 +209,23 @@ services:
       - "com.centurylinklabs.watchtower.monitor-only=true"
 
 networks:
-  # Réseau privé partagé avec l'agent qui répond (n8n, script, modèle…).
-  # `internal` : aucune sortie vers l'extérieur, seul le conteneur de l'agent
-  # s'y branche. Le jeton reste la seule authentification, donc ce réseau ne
-  # doit mener nulle part ailleurs.
+  # Private network shared with the agent that answers (n8n, script, model…).
+  # `internal`: no way out, only the agent container attaches to it. The token
+  # remains the only authentication, so this network must lead nowhere else.
   bouee_agent:
     name: bouee_agent
     external: true
-  # Sortie Internet, uniquement pour le SMTP. Aucune autre stack ne s'y branche :
-  # ce réseau n'ouvre rien vers l'intérieur, il permet seulement à Bouée de
-  # joindre un serveur de mail. Les deux autres réseaux sont `internal` et n'ont
-  # ni passerelle ni résolution externe — d'où `gaierror: Try again`.
+  # Internet egress, for SMTP only. No other stack attaches to it: this network
+  # opens nothing inwards, it only lets Bouée reach a mail server. The other two
+  # networks are `internal` and have neither gateway nor external resolution —
+  # hence `gaierror: Try again`.
   bouee_out:
     name: bouee_out
     driver: bridge
   edge_bouee:
     name: ${BOUEE_NET:?}
     external: true
-  # réseau d'observabilité, partagé avec Prometheus et Grafana
+  # observability network, shared with Prometheus and Grafana
   obs_net:
     name: ${OBS_NET:?}
     external: true

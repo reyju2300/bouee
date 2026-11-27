@@ -1,0 +1,150 @@
+# Bouée
+
+[English](README.md) · [Français](README.fr.md) · **Deutsch** · [Italiano](README.it.md)
+
+Ein **privater** Support-Faden zwischen Menschen und dem Team, das ihnen hilft.
+Jede Person eröffnet ihre eigenen Fälle, das Team sieht alle, niemand sieht den Faden eines anderen.
+
+**Ein Container. Keine Abhängigkeiten. 26 MB Arbeitsspeicher.**
+
+Gedacht für kleine Organisationen, die keine Callcenter-Suite installieren wollen, um fünfzig
+Menschen zu antworten: ein Verein, ein Kleinbetrieb, ein Kollektiv, eine Eigentümergemeinschaft,
+ein geteiltes Homelab mit Familie und Freunden.
+
+
+---
+
+## Das Problem, das es vermeidet
+
+Etablierte Ticket-Systeme — osTicket, Zammad, FreeScout, GLPI — sind für Callcenter gebaut. Zwei
+Personen, die fünfzig Mitgliedern antworten, halten am Ende einen Webserver, einen
+Datenbank-Server, oft mehrere Container, mehrere Gigabyte Arbeitsspeicher und regelmäßige Updates
+am Laufen.
+
+Bouée setzt am anderen Ende an: **Wer antwortet, braucht kein Asset-Management-Werkzeug, sondern
+muss die Anfragen sehen und beantworten können.**
+
+## Was es unterscheidet
+
+- **Nichts zu installieren.** Nur die Python-Standardbibliothek: kein `pip`, kein `npm`, kein
+  Datenbank-Server, kein Cache, keine Message-Queue. Ein Image und eine Datenbankdatei.
+- **Trennung, die nicht kosmetisch ist.** Fäden getrennt zu halten ist keine Anzeigeregel, sondern
+  eine SQL-Klausel. Wer eine URL errät, liest nichts mehr.
+- **Die Identität kommt von anderswo.** Bouée verwaltet weder Passwort noch Sitzung noch
+  Registrierung: es liest die Kopfzeilen, die dein Authentifizierungs-Proxy setzt (Authelia,
+  authentik, oauth2-proxy, Keycloak). Kein zusätzliches Verzeichnis zu pflegen.
+- **Eine einzige Datei zu sichern.** `bouee.db` — im laufenden Betrieb sicherbar, mit `age`
+  verschlüsselbar: öffentlicher Schlüssel auf dem Server, privater Schlüssel nirgends auf dem
+  Server.
+- **Vier Sprachen**, Oberfläche und E-Mail: Französisch, Deutsch, Italienisch, Englisch. Jede
+  Person wählt ihre, und erhält Post in dieser Sprache.
+- **Es dockt an, was du schon betreibst**: einbettbare Ansichten für ein Dashboard, optionaler
+  Prometheus-Exporter, Token-API für einen Agenten.
+
+## In Zahlen (gemessen, nicht geschätzt)
+
+| | |
+|---|---|
+| Dienstcode | 2 375 Zeilen, eine Datei, kommentiert |
+| Arbeitsspeicher im Ruhezustand | **26 MB** |
+| Leere Datenbank | **92 KB**, eine SQLite-Datei |
+| Python-Abhängigkeiten | **0** (12 Importe, alle Standardbibliothek) |
+| Sprachen | 4 (FR, DE, IT, EN) |
+| Test-Zusicherungen | **384** |
+
+## Funktionen
+
+**Für die schreibende Person**
+- einen Fall eröffnen: Betreff, Etikett, Nachricht
+- automatische Empfangsbestätigung beim Eröffnen
+- die eigenen Gespräche verfolgen, zurückkehren, antworten
+- ein Gespräch per Suche wiederfinden, Archiv eingeschlossen
+- die Ankündigungen des Teams lesen
+- die eigene Sprache wählen; sie wird gespeichert und gilt auch für die E-Mails
+
+**Für das antwortende Team**
+- alle Anfragen der eigenen Postfächer sehen, mit der Wartezeit
+- antworten, etikettieren, mit einer Schlussnachricht schließen
+- manuell schließen, oder automatisch nach N Tagen Untätigkeit
+- seitenweise Archive, Suche über die ganze Historie
+- eine Ankündigung veröffentlichen und zurückziehen
+- E-Mail-Benachrichtigungen: eine pro Schub ungelesener Antworten — nie drei Mails für ein
+  Gespräch, das nie geöffnet wurde. Eine Mail ist eine Aufforderung, kein Protokoll
+
+**Für den Betrieb**
+- Container mit **schreibgeschütztem** Dateisystem, unprivilegierter uid, kein veröffentlichter Port
+- verschlüsselte Sicherung im laufenden Betrieb plus Skript zur **geprüften Wiederherstellung**
+  (Integrität, Schema und Zeilenzahlen werden vor dem Einspielen kontrolliert)
+- optionaler Prometheus-Exporter, sieben nützliche Metriken
+- Token-API, um einen Agenten anzubinden (n8n, Skript, Modell): jedes Token trägt seine Postfächer,
+  seine Etiketten und sein Schließrecht — nie mehr
+- automatische Schema-Migration beim Start
+
+## Was es nicht tut
+
+Lieber vor der Installation gesagt:
+
+- **keine Anhänge**, keine Bilder, keine Formatierung: reiner Text
+- **kein Konto, kein Passwort**: ein Authentifizierungs-Proxy muss davor stehen — das ist ein
+  Baustein, kein eigenständiges Produkt
+- **keine eingehende Mail**: ein Fall entsteht nicht durch Schreiben an eine Adresse; Mails gehen
+  hinaus, sie kommen nicht herein
+- **kein SLA, keine Planung, keine mehreren Teams**: eine Instanz, ein Team
+- **keine Hochverfügbarkeit**: ein Prozess, eine dateibasierte Datenbank. Eine Entscheidung, kein
+  Versehen
+- **die Datenbank liegt unverschlüsselt auf der Platte**: verschlüsselt werden die Sicherungen
+- **keine mobile App**: das Web, responsiv
+
+Volumen: bequem für einige Dutzend bis einige Hundert Personen und ein Support-Team von einer bis
+fünf Personen. Es ist kein Callcenter — dafür nimm Zammad.
+
+## Schnellstart
+
+```bash
+cp .env.example .env      # dann BOUEE_HOST und die Domain-Variablen anpassen
+docker compose up -d --build
+```
+
+Die Anwendung hört auf Port 8000, **ohne ihn zu veröffentlichen**: sie erwartet einen Proxy davor,
+der die Identitäts-Kopfzeilen setzt. Siehe **[INSTALL.de.md](INSTALL.de.md)**.
+
+Um die Oberfläche ohne Proxy anzusehen:
+
+```bash
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+```
+
+dann <http://localhost:8000>. Der Demo-Modus darf **niemals** auf einer aus dem Internet
+erreichbaren Instanz aktiv sein: er gewährt Zugang ohne Authentifizierung.
+
+## Sprachen
+
+```yaml
+BOUEE_LANGUES=fr,de,it,en
+```
+
+Die Reihenfolge zählt: die erste Sprache ist der Rückfall. Eine neue Installation startet nur auf
+Englisch, und die Sprachwahl bleibt verborgen, solange eine einzige Sprache konfiguriert ist. Jede
+Person wählt ihre in der Kopfzeile; sie wird serverseitig gespeichert.
+
+Anpassbare Texte (Bestätigung, Schluss, Mails) gibt es **pro Sprache** in `/config`: ein leeres
+Feld verwendet den eingebauten, bereits übersetzten Text.
+
+## Etiketten
+
+Die Liste ist **geschlossen** — das macht sie zählbar und filterbar — und wird in `/config`
+bearbeitet: hinzufügen, umbenennen, löschen, JSON-Import/Export. Beim Import werden drei Formen
+akzeptiert, und **ein Import benennt ein vorhandenes Etikett nie um**: Dubletten werden ignoriert.
+
+Am einfachsten vom Vorhandenen ausgehen: **`Export`** erzeugt genau das Format, das **`Import`**
+akzeptiert. Ein Beispiel liegt unter [`exemples/etiquettes.json`](exemples/etiquettes.json).
+
+## Dokumentation
+
+- **[INSTALL.de.md](INSTALL.de.md)** — Installation, Variablen, Reverse-Proxy, Sicherung, Überwachung,
+  Aktualisierung.
+- `app/app.py` — der ganze Dienst, eine Datei, kommentiert.
+
+## Lizenz
+
+MIT — siehe [LICENSE](LICENSE).

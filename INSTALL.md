@@ -1,131 +1,127 @@
-# Installer Bouée
+# Installing Bouée
 
-Bouée est une application **derrière un proxy d'authentification**. Elle ne gère ni mot de
-passe ni session : elle lit l'identité que le proxy lui transmet dans des en-têtes. C'est ce
-qui rend le cloisonnement fiable — et c'est le seul point à comprendre avant de commencer.
+Bouée is an application **behind an authentication proxy**. It handles no password and no session:
+it reads the identity the proxy passes in headers. That is what makes the separation reliable — and
+it is the one thing to understand before starting.
+
+**English** · [Français](INSTALL.fr.md) · [Deutsch](INSTALL.de.md) · [Italiano](INSTALL.it.md)
 
 ---
 
-## 1. Ce qu'il faut
+## 1. What you need
 
-- Docker avec Compose.
-- Un **proxy d'authentification** devant l'application : Authelia, authentik, oauth2-proxy,
-  Keycloak, Traefik + ForwardAuth… N'importe lequel, tant qu'il pose un en-tête avec le nom
-  de l'utilisateur.
-- Un nom d'hôte et, si l'accès est extérieur, un certificat.
+- Docker with Compose.
+- An **authentication proxy** in front of the application: Authelia, authentik, oauth2-proxy,
+  Keycloak, Traefik + ForwardAuth… any of them, as long as it sets a header with the user name.
+- A hostname and, if access comes from outside, a certificate.
 
-Rien d'autre : ni base de données à installer, ni gestionnaire de paquets, ni réseau
-particulier.
+Nothing else: no database to install, no package manager, no specific network.
 
-## 2. Essayer en deux minutes
+## 2. Try it in two minutes
 
-Sans proxy, sans compte, avec des données d'exemple :
+No proxy, no account, with sample data:
 
 ```bash
 docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
 ```
 
-Ouvrir <http://localhost:8000>. On arrive directement dans l'interface, en tant que S.A.V.
+Open <http://localhost:8000>. You land straight in the interface, as the support team.
 
-> **Le mode démo désactive l'authentification.** Il n'affecte que les requêtes qui
-> n'apportent aucune identité : si un proxy en fournit une, elle est utilisée normalement.
-> Ne jamais l'activer sur une instance joignable depuis l'extérieur.
+> **Demo mode disables authentication.** It only affects requests that carry no identity: if a proxy
+> provides one, it is used normally. Never enable it on an instance reachable from the internet.
 
-## 3. Installation normale
+## 3. Normal installation
 
 ```bash
-git clone <dépôt> bouee && cd bouee
+git clone <repository> bouee && cd bouee
 cp .env.example .env
 ```
 
-Éditer `.env` — les trois variables qui comptent :
+Edit `.env` — the three variables that matter:
 
 ```ini
-BOUEE_HOST=assistance.mondomaine.tld     # l'adresse publique
-BOUEE_TLS_MAIN=mondomaine.tld            # domaine du certificat (wildcard)
-BOUEE_TLS_SANS=*.mondomaine.tld
-SAV_GROUPS=sav,admins                    # qui voit TOUS les fils
+BOUEE_HOST=assistance.mydomain.tld       # the public address
+BOUEE_TLS_MAIN=mydomain.tld              # certificate domain (wildcard)
+BOUEE_TLS_SANS=*.mydomain.tld
+SAV_GROUPS=sav,admins                    # who sees EVERY thread
 ```
 
-Puis :
+Then:
 
 ```bash
 docker compose up -d --build
 ```
 
-L'application écoute sur le port **8000, non publié**. Elle n'est joignable que par le proxy,
-sur un réseau Docker dédié.
+The application listens on port **8000, unpublished**. It is reachable only through the proxy, on a
+dedicated Docker network.
 
 ## 4. Variables
 
-Toutes sont lues au démarrage. Seules `BOUEE_ROOT`, `BOUEE_HOST` et `SAV_GROUPS` sont
-obligatoires.
+All are read at start-up. Only `BOUEE_ROOT`, `BOUEE_HOST` and `SAV_GROUPS` are mandatory.
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Role |
 |---|---|---|
-| `BOUEE_ROOT` | — | chemin de la stack sur l'hôte (contexte de build et volume `data/`) |
-| `BOUEE_HOST` | — | nom public, utilisé dans la règle du routeur |
-| `SAV_GROUPS` | `sav` | groupes qui voient tous les guichets, séparés par des virgules |
-| `BOUEE_DB` | `/data/bouee.db` | fichier SQLite (créé et migré automatiquement) |
-| `PORT` | `8000` | port d'écoute interne |
-| `BOUEE_HDR_USER` | `Remote-User` | en-tête portant l'identifiant |
-| `BOUEE_HDR_GROUPS` | `Remote-Groups` | en-tête portant les groupes |
-| `BOUEE_HDR_NAME` | `Remote-Name` | en-tête portant le nom affiché |
-| `BOUEE_HDR_EMAIL` | `Remote-Email` | en-tête portant l'adresse (stockée, non utilisée) |
-| `BOUEE_BOXES` | `sav\|Le S.A.V.\|sav,admins` | guichets : `id\|libellé\|groupes`, séparés par `;` |
-| `BOUEE_TOPICS` | jeu français | étiquettes d'amorçage : `id\|libellé`, séparées par `;` |
-| `BOUEE_LANGUES` | `en` | langues proposées, séparées par des virgules ; la première sert de repli (`fr,de,it,en`) |
-| `BOUEE_TITRE` | `Bouée` | titre affiché dans les pages |
-| `BOUEE_DASHBOARD_URL` | vide | tableau de bord d'où l'on vient (bouton retour de `/notifs`) |
-| `BOUEE_HOST_PUBLIC` | `BOUEE_HOST` | base des liens envoyés dans les notifications |
-| `BOUEE_TLS_MAIN` / `BOUEE_TLS_SANS` | — | domaine du certificat et ses alias |
-| `BOUEE_NET` / `OBS_NET` | `edge_bouee` / `obs_net` | noms des réseaux Docker |
-| `BOUEE_DEMO` | vide | `1` = accès sans authentification (voir § 2) |
+| `BOUEE_ROOT` | — | stack path on the host (build context and `data/` volume) |
+| `BOUEE_HOST` | — | public name, used in the router rule |
+| `SAV_GROUPS` | `sav` | groups that see every box, comma-separated |
+| `BOUEE_DB` | `/data/bouee.db` | SQLite file (created and migrated automatically) |
+| `PORT` | `8000` | internal listening port |
+| `BOUEE_HDR_USER` | `Remote-User` | header carrying the identifier |
+| `BOUEE_HDR_GROUPS` | `Remote-Groups` | header carrying the groups |
+| `BOUEE_HDR_NAME` | `Remote-Name` | header carrying the display name |
+| `BOUEE_HDR_EMAIL` | `Remote-Email` | header carrying the address (stored, unused) |
+| `BOUEE_BOXES` | `sav\|Le S.A.V.\|sav,admins` | boxes: `id\|label\|groups`, separated by `;` |
+| `BOUEE_TOPICS` | French set | starting labels: `id\|label`, separated by `;` |
+| `BOUEE_LANGUES` | `en` | offered languages, comma-separated; the first is the fallback (`fr,de,it,en`) |
+| `BOUEE_TITRE` | `Bouée` | title shown in pages |
+| `BOUEE_DASHBOARD_URL` | empty | dashboard you came from (back button of `/notifs`) |
+| `BOUEE_HOST_PUBLIC` | `BOUEE_HOST` | base of links sent in notifications |
+| `BOUEE_TLS_MAIN` / `BOUEE_TLS_SANS` | — | certificate domain and its aliases |
+| `BOUEE_NET` / `OBS_NET` | `edge_bouee` / `obs_net` | Docker network names |
+| `BOUEE_DEMO` | empty | `1` = access without authentication (see § 2) |
 
-**`BOUEE_TOPICS` ne sert qu'à amorcer une base neuve.** Ensuite, les étiquettes se gèrent
-dans `/config`, réservé au S.A.V. — ajout, renommage, suppression, et **import d'un fichier JSON**.
+**`BOUEE_TOPICS` only seeds a new database.** Afterwards, labels are managed in `/config`, reserved
+for the support team — add, rename, delete, and **import a JSON file**.
 
-L'import accepte trois formes, et n'écrase jamais rien :
+Import accepts three shapes, and never overwrites anything:
 
 ```json
-["Imprimante", "NAS"]
+["Printer", "NAS"]
 ```
 
 ```json
-[{"id": "domotique", "label": "Domotique"}]
+[{"id": "domotique", "label": "Home automation"}]
 ```
 
 ```json
-{"etiquettes": ["Imprimante", "NAS"]}
+{"etiquettes": ["Printer", "NAS"]}
 ```
 
-Les étiquettes dont le libellé ou l'identifiant existe déjà sont **ignorées**, jamais renommées :
-importer un fichier ne peut pas modifier une étiquette en service. 40 étiquettes au maximum,
-2 caractères au minimum par libellé.
+Labels whose label or identifier already exists are **ignored**, never renamed: importing a file
+cannot modify a label in use. 40 labels maximum, 2 characters minimum per label.
 
-Un bouton **Exporter** produit le même format, directement réimportable : c'est le modèle le plus
-sûr, puisqu'il vient de la liste réelle. Un exemple est versionné dans `exemples/etiquettes.json`
-(côté dépôt), et le format est décrit dans le README.
+An **Export** button produces the same format, directly reimportable: it is the safest template,
+since it comes from the real list. A sample is versioned in `exemples/etiquettes.json` (in the
+repository), and the format is described in the README.
 
-C'est le moyen de partager un jeu d'étiquettes entre deux installations, ou de versionner le sien
-dans un dépôt. Le compteur affiché à droite de chaque étiquette donne deux chiffres distincts —
-`2 cas · 12 messages` — pour savoir ce qu'une suppression retirerait.
+This is how you share a label set between two installations, or version your own in a repository.
+The counter shown next to each label gives two distinct figures — `2 cases · 12 messages` — so you
+know what a deletion would remove.
 
-## 5. Derrière Authelia
+## 5. Behind Authelia
 
-C'est le cas de référence. Authelia en `forwardAuth` répond avec quatre en-têtes que le proxy
-recopie sur la requête : `Remote-User`, `Remote-Groups`, `Remote-Name`, `Remote-Email`.
+This is the reference case. Authelia in `forwardAuth` mode answers with four headers that the proxy
+copies onto the request: `Remote-User`, `Remote-Groups`, `Remote-Name`, `Remote-Email`.
 
-Deux points d'attention :
+Two things to watch:
 
-- **Vider les en-têtes entrants avant de les poser.** Un client mal intentionné qui envoie
-  son propre `Remote-User` ne doit pas être cru. Un middleware qui supprime les `Remote-*`
-  doit passer **avant** l'authentification (Traefik : `strip-remote-headers`).
-- **Bloquer tout ce qui n'est pas authentifié**, y compris `/health` si l'instance est
-  exposée. `/health` ne renvoie que `ok` et ne lit aucune donnée, mais il révèle l'existence
-  du service.
+- **Strip incoming headers before setting them.** A malicious client sending its own `Remote-User`
+  must not be believed. A middleware that removes `Remote-*` must run **before** authentication
+  (Traefik: `strip-remote-headers`).
+- **Block everything unauthenticated**, including `/health` if the instance is exposed. `/health`
+  returns only `ok` and reads no data, but it reveals that the service exists.
 
-Pour un autre fournisseur, seuls les noms d'en-têtes changent :
+For another provider, only the header names change:
 
 ```ini
 # authentik
@@ -149,243 +145,240 @@ BOUEE_HDR_EMAIL=X-Forwarded-Email
 
 ## 6. Secrets
 
-Aucun secret n'est nécessaire au fonctionnement de base : l'identité vient du proxy. Si vous
-ajoutez plus tard un jeton machine (agent), ne le mettez **pas** dans `.env` : ce fichier est
-lisible par les scripts et copié dans les sauvegardes. Utilisez un secret Docker monté sur
-`/run/secrets/…` et une variable qui donne le chemin du fichier.
+No secret is needed for basic operation: identity comes from the proxy. If you later add a machine
+token (an agent), do **not** put it in `.env`: that file is readable by scripts and copied into
+backups. Use a Docker secret mounted on `/run/secrets/…` and a variable holding the file path.
 
-## 7. Sauvegarder et restaurer
+## 7. Backing up and restoring
 
-Tout tient dans `data/bouee.db`, en mode WAL. La sauvegarde est **chiffrée avec age** :
-seule la clé publique reste sur le serveur, la clé privée vit dans un coffre-fort, hors du
-NAS. C'est la seule disposition qui protège aussi le scénario « le NAS disparaît » — sinon
-la clé brûle avec la sauvegarde.
+Everything lives in `data/bouee.db`, in WAL mode. The backup is **encrypted with age**: only the
+public key stays on the server, the private key lives in a vault, off the NAS. That is the only
+arrangement that also covers the "the NAS disappears" scenario — otherwise the key burns with the
+backup.
 
-### 7.1 Fabriquer sa clé (une seule fois, hors du NAS)
+### 7.1 Create your key (once, off the NAS)
 
-Sur votre poste, pas sur le serveur :
+On your workstation, not on the server:
 
 ```bash
-age-keygen -o bouee-cle.txt        # affiche « Public key: age1… »
+age-keygen -o bouee-key.txt        # prints "Public key: age1…"
 ```
 
-- La **clé publique** (`age1…`) va dans `bouee-age.pub`, à la racine de la stack.
-  Ce n'est **pas** un secret : elle sert à chiffrer, on peut la publier. Inutile d'en faire
-  une variable secrète ou un secret Docker — et surtout inutile d'y mettre la clé privée, qui
-  n'a rien à faire sur cette machine.
-- La **clé privée** (`bouee-cle.txt`) va dans votre gestionnaire de mots de passe. Elle ne
-  doit jamais résider sur le NAS, ni dans un dépôt, ni dans une sauvegarde.
+- The **public key** (`age1…`) goes into `bouee-age.pub`, at the root of the stack. It is **not** a
+  secret: it encrypts, so it can be published. No need to make it a secret variable or a Docker
+  secret — and above all no need to put the private key there, which has no business on that
+  machine.
+- The **private key** (`bouee-key.txt`) goes into your password manager. It must never live on the
+  NAS, nor in a repository, nor in a backup.
 
-`age` doit être disponible : `sudo apt install age` (Debian/Ubuntu), `pacman -S age` (Arch), ou
-le binaire statique déposé dans `bin/age` et `bin/age-keygen` — les scripts cherchent d'abord dans
-`bin/`, puis dans le `PATH`. Les binaires ne sont pas versionnés : ils pèsent 8 Mo et se
-retéléchargent sur <https://github.com/FiloSottile/age/releases>.
+`age` must be available: `sudo apt install age` (Debian/Ubuntu), `pacman -S age` (Arch), or the
+static binary placed in `bin/age` and `bin/age-keygen` — the scripts look in `bin/` first, then in
+`PATH`. The binaries are not versioned: they weigh 8 MB and are re-downloaded from
+<https://github.com/FiloSottile/age/releases>.
 
-### 7.2 Sauvegarder
+### 7.2 Backing up
 
-Deux voies, au choix. **Par le conteneur** (recommandé : tout est déclaré dans le compose, rien
-à installer sur l'hôte) :
+Two paths, your choice. **Through the container** (recommended: everything is declared in the
+compose file, nothing to install on the host):
 
 ```bash
 docker compose run --rm --build sauvegarde
 ```
 
-Le service porte `profiles: ["outils"]`, donc un `docker compose up -d` ne le démarre jamais. Il
-n'a **aucun réseau**, son système de fichiers est en lecture seule, et le volume de la base est
-monté en lecture seule. `BOUEE_SORTIE` désigne le dossier de réception, `BOUEE_GARDER` le nombre
-d'archives conservées.
+The service carries `profiles: ["outils"]`, so a `docker compose up -d` never starts it. It has
+**no network**, a read-only filesystem, and the database volume is mounted read-only. `BOUEE_SORTIE`
+is the destination folder, `BOUEE_GARDER` the number of archives kept.
 
-Ce qu'il fait : un **instantané SQLite cohérent sans arrêter le service** (l'API de sauvegarde de
-SQLite l'est même pendant les écritures), une vérification de l'intégrité et du nombre de messages
-**avant** de chiffrer, puis l'archivage et la rotation.
+What it does: a **consistent SQLite snapshot without stopping the service** (SQLite's backup API is
+consistent even during writes), an integrity and message-count check **before** encrypting, then
+archiving and rotation.
 
-**Inutile d'arrêter Bouée.** L'arrêt ne protégerait de rien et couperait le S.A.V. le temps de
-l'opération. Il conserve les 14 dernières archives
-(`BOUEE_GARDER` pour changer).
+**No need to stop Bouée.** Stopping protects nothing and cuts the support line for the duration. It
+keeps the last 14 archives (`BOUEE_GARDER` to change that).
 
-Surchargeables : `BOUEE_SAUVE_DIR` (destination), `BOUEE_AGE_PUB`, `AGE_BIN`, `BOUEE_ROOT`.
+Overridable: `BOUEE_SAUVE_DIR` (destination), `BOUEE_AGE_PUB`, `AGE_BIN`, `BOUEE_ROOT`.
 
-### 7.3 Vérifier — le geste qu'on oublie
+### 7.3 Verify — the step people forget
 
-À faire **depuis votre poste**, pas depuis le NAS : la clé privée n'a aucune raison de
-descendre sur le serveur.
+Do it **from your workstation**, not from the NAS: the private key has no reason to travel down to
+the server.
 
 ```bash
-scp utilisateur@serveur:/chemin/vers/sauvegardes/bouee-2026-11-26_2030.db.age .
+scp user@server:/path/to/backups/bouee-2026-11-26_2030.db.age .
 ./outils/bouee-verifier-archive.sh bouee-2026-11-26_2030.db.age
 ```
 
-Le script déchiffre dans un dossier temporaire, contrôle l'intégrité, le schéma et les
-comptes, puis jette le clair.
+The script decrypts into a temporary folder, checks integrity, schema and row counts, then discards
+the plaintext.
 
-Si `scp` répond `No such file or directory` alors que le fichier existe à l'arrivée, c'est le
-serveur qui refuse SFTP — fréquent sur les NAS, où l'accès est cloisonné. Le tunnel SSH passe :
+If `scp` answers `No such file or directory` while the file exists on arrival, the server refuses
+SFTP — common on NAS devices, where access is compartmentalised. The SSH tunnel works:
 
 ```bash
-ssh utilisateur@serveur "cat /chemin/vers/sauvegardes/bouee-2026-11-26_2030.db.age" > bouee-2026-11-26_2030.db.age
+ssh user@server "cat /path/to/backups/bouee-2026-11-26_2030.db.age" > bouee-2026-11-26_2030.db.age
 ```
 
-La clé est cherchée dans `$BOUEE_AGE_KEY`, sinon dans
-`~/.config/bouee/age.key`.
+The key is looked up in `$BOUEE_AGE_KEY`, otherwise in `~/.config/bouee/age.key`.
 
-**À faire régulièrement** : une sauvegarde jamais rouverte est une sauvegarde dont on ignore
-tout, et une archive chiffrée dont la clé est perdue ne se découvre qu'au pire moment.
+**Do it regularly**: a backup never reopened is a backup you know nothing about, and an encrypted
+archive whose key is lost is only discovered at the worst moment.
 
-### 7.3 bis Vérifier sans sortir la clé : le cas du serveur
+### 7.3 bis Verify without moving the key: the server case
 
-Si vous préférez tout faire sur place, `bouee-restauration.sh <archive>` (sans `--vers`)
-déchiffre et contrôle, mais il exige `BOUEE_AGE_KEY` : copier la clé sur le NAS le temps de
-l'opération, puis la supprimer. La vérification locale ci-dessus évite ce transit.
+If you prefer to do everything in place, `bouee-restauration.sh <archive>` (without `--vers`)
+decrypts and checks, but it requires `BOUEE_AGE_KEY`: copy the key onto the NAS for the duration,
+then delete it. Local verification above avoids that transit.
 
-### 7.4 Restaurer
+### 7.4 Restoring
 
 ```bash
 docker compose stop bouee
-./outils/bouee-restauration.sh /chemin/bouee-2026-11-26_2030.db.age --vers data/bouee.db
+./outils/bouee-restauration.sh /path/bouee-2026-11-26_2030.db.age --vers data/bouee.db
 docker compose start bouee
 ```
 
-L'ancienne base est conservée sous `bouee.db.avant-restauration-<horodatage>`. Le script
-rétablit le propriétaire (uid 10001) : sans cela, l'application démarre puis échoue à la
-première écriture. Vérifier ensuite `/health`.
+The old database is kept as `bouee.db.avant-restauration-<timestamp>`, **with its `-wal` and `-shm`
+files if they existed**, and those are removed before installing: without that, a leftover `-wal`
+replays the old database over the new one, and the restore appears to succeed without restoring
+anything.
 
-Le schéma est versionné (`PRAGMA user_version`) et migré automatiquement au démarrage :
-restaurer une vieille base est le chemin normal, pas une exception.
+The script restores ownership (uid 10001): without it, the application starts then fails on the
+first write. Check `/health` afterwards.
 
-## 8. Mettre à jour
+The schema is versioned (`PRAGMA user_version`) and migrated automatically at start-up: restoring an
+old database is the normal path, not an exception.
+
+## 8. Updating
 
 ```bash
 git pull
 docker compose up -d --build
 ```
 
-Les migrations s'appliquent seules. **Sauvegarder avant**, et garder le tag de l'image
-précédente (le compose le porte) : c'est le retour arrière.
+Migrations apply themselves. **Back up first**, and keep the previous image tag (the compose file
+carries it): that is your rollback.
 
-## 9. Brancher un agent
+## 9. Connecting an agent
 
-Un agent — n8n, un script, un modèle local, Claude Code — peut répondre aux conversations à la
-place du S.A.V. **Un jeton par agent**, créé dans **Paramètres → Agents**. Il s'affiche une seule
-fois : seule son empreinte SHA-256 est conservée, donc il ne peut pas être réaffiché. Perdu, on en
-crée un autre.
+An agent — n8n, a script, a local model, Claude Code — can answer conversations in place of the
+support team. **One token per agent**, created in **Settings → Agents**. It is shown once: only its
+SHA-256 hash is stored, so it cannot be displayed again. Lost, you create another.
 
-### Ce que le jeton limite
+### What the token limits
 
-| Champ | Effet |
+| Field | Effect |
 |---|---|
-| `boxes` | les boîtes que l'agent peut **voir** — vide = toutes |
-| `topics` | les étiquettes qu'il **traite** — vide = toutes |
-| `can_close` | autorise la clôture d'un sujet |
+| `boxes` | the boxes the agent may **see** — empty = all |
+| `topics` | the labels it **handles** — empty = all |
+| `can_close` | allows closing a case |
 
-Un agent ne peut ni créer, ni lister, ni révoquer d'autres jetons : ce sont des actions du S.A.V.
-humain. La révocation coupe l'accès immédiatement, sans redémarrage.
+An agent can neither create, list, nor revoke other tokens: those are actions of the human support
+team. Revocation cuts access immediately, without a restart.
 
-### La boucle
+### The loop
 
 ```
-1. GET  /api/unanswered                    → ce qui attend une réponse
-2. GET  /api/conversations/<id>/messages   → lire le fil
-3. POST /api/conversations/<id>/messages   → répondre  {"body": "..."}
+1. GET  /api/unanswered                    → what is waiting for a reply
+2. GET  /api/conversations/<id>/messages   → read the thread
+3. POST /api/conversations/<id>/messages   → reply  {"body": "..."}
 ```
 
 ```bash
-curl -s -H "Authorization: Bearer <jeton>" https://bouee.exemple.tld/api/unanswered
+curl -s -H "Authorization: Bearer ***" https://bouee.example.tld/api/unanswered
 ```
 
 ```bash
-curl -s -X POST -H "Authorization: Bearer <jeton>" -H "Content-Type: application/json" -d '{"body": "Je regarde ça."}' https://bouee.exemple.tld/api/conversations/12/messages
+curl -s -X POST -H "Authorization: Bearer ***" -H "Content-Type: application/json" -d '{"body": "Looking into it."}' https://bouee.example.tld/api/conversations/12/messages
 ```
 
-**Polling, pas de webhook** : l'agent interroge à son rythme. Bouée n'a aucune URL à connaître, et
-l'agent peut être éteint sans conséquence — c'est ce qui rend le branchement identique depuis n8n,
-un cron bash ou un modèle local.
+**Polling, no webhook**: the agent asks at its own pace. Bouée has no URL to know, and the agent can
+be switched off without consequence — that is what makes the connection identical from n8n, a bash
+cron job or a local model.
 
-`BOUEE_TOKEN` (variable d'environnement) reste accepté pour compatibilité : il vaut « toutes les
-boîtes », ne peut pas être révoqué à chaud, et ne donne pas accès à la gestion des jetons.
+`BOUEE_TOKEN` (environment variable) is still accepted for compatibility: it means "all boxes",
+cannot be revoked hot, and gives no access to token management.
 
-## 10. Notifications par mail
+## 10. E-mail notifications
 
-Prévenir l'utilisateur quand le S.A.V. répond. **Désactivé par défaut**, et le mode simulation est
-actif en plus : rien ne sort du NAS tant que quelqu'un ne l'a pas demandé explicitement.
+Warn the user when the support team replies. **Disabled by default**, and simulation mode is on top
+of it: nothing leaves the NAS until someone explicitly asks for it.
 
-| Réglage (`/config`) | Valeurs |
+| Setting (`/config`) | Values |
 |---|---|
-| Notifications par mail | activé / désactivé |
-| Contenu | `résumé` (générique + lien) / `complet` (texte réel du message) |
-| Quand | `tout` · `première et clôture` · `jamais` |
-| Mode simulation | écrit dans le journal, n'envoie rien |
-| Texte « le S.A.V. répond » | personnalisable, variables `{sujet}` et `{lien}` |
-| Texte « conversation close » | idem |
-| Texte du résumé | idem |
-| Signature | ajoutée au bas du mail, vide par défaut |
+| E-mail notifications | enabled / disabled |
+| Content | `summary` (generic + link) / `full` (actual message text) |
+| When | `all` (once per burst of unread replies) · `first and closure` · `never` |
+| Simulation mode | writes to the log, sends nothing |
+| "The support team replies" text | customisable, `{sujet}` and `{lien}` variables |
+| "Conversation closed" text | same |
+| Summary text | same |
+| Signature | appended at the bottom of the mail, empty by default |
 
-Les quatre textes sont vides de sens tant qu'on ne les adapte pas : « Le S.A.V. » n'a de contenu que
-sur une installation donnée. Les remplacer est la première chose à faire après avoir activé les
-notifications. L'objet, lui, suit `BOUEE_TITRE` — `[Bouée]`, `[Assistance Maison]`, selon le nom
-donné à l'instance.
+The four texts are meaningless until you adapt them: "The support team" only has content on a given
+installation. Replacing them is the first thing to do after enabling notifications. The subject
+follows `BOUEE_TITRE` — `[Bouée]`, `[Home Support]`, depending on the name given to the instance.
 
-Côté serveur, dans `.env` : `BOUEE_SMTP_HOST`, `BOUEE_SMTP_PORT`, `BOUEE_SMTP_USER`,
-`BOUEE_SMTP_FROM`. Le **mot de passe** va dans `secrets.env`, à côté du compose — il est injecté par
-`env_file` et n'apparaît ni dans `.env`, ni en base. Le fichier `secrets.env` peut rester vide : le
-compose démarre quand même, et l'envoi est désactivé par défaut.
+Server side, in `.env`: `BOUEE_SMTP_HOST`, `BOUEE_SMTP_PORT`, `BOUEE_SMTP_USER`, `BOUEE_SMTP_FROM`.
+The **password** goes into `secrets.env`, next to the compose file — injected by `env_file`, it
+appears neither in `.env` nor in the database. `secrets.env` may stay empty: the compose file still
+starts, and sending is disabled by default.
 
 ```
 # secrets.env
 BOUEE_SMTP_PASSWORD=...
 ```
 
-Le mail part de `BOUEE_SMTP_FROM`, avec l'objet préfixé `[Bouée]`. Un message par réponse, jamais
-deux fois pour le même (`notifications.message_id` est unique). Si l'utilisateur n'a pas d'adresse,
-rien n'est envoyé et l'événement est journalisé — la réponse est enregistrée quoi qu'il arrive.
+Mail leaves from `BOUEE_SMTP_FROM`, with the subject prefixed `[Bouée]`. **One mail per burst of
+unread replies**, never twice for the same message (`notifications.message_id` is unique). A mail is
+a summons, not a transcript: if the user has not yet read the previous reply, nothing is sent again
+— three messages written in a row produce a single mail. Closure, on the other hand, always
+notifies. If the user has no address, nothing is sent and the event is logged — the reply is stored
+regardless.
 
-**En contenu « complet », le texte du message quitte le NAS en clair** (et transite par le serveur
-SMTP). C'est un choix ; il est rappelé dans l'interface, au-dessus de la case.
+**In "full" content, the message text leaves the NAS in clear** (and transits through the SMTP
+server). That is a choice; it is recalled in the interface, above the checkbox.
 
-## 11. Intégrer dans un tableau de bord
+## 11. Embedding in a dashboard
 
-Trois URL servent n'importe quel dashboard (Dashy, Homepage, une page perso), sans logique
-propre :
+Three URLs serve any dashboard (Dashy, Homepage, a personal page), with no logic of their own:
 
-| URL | Contenu |
+| URL | Content |
 |---|---|
-| `/embed/banner` | les annonces actives, avec « J'ai compris » |
-| `/embed/bell` | une pastille 44 × 44 avec le nombre d'éléments à lire |
-| `/notifs` | la page que la cloche ouvre |
-| `/api/notifs` | les mêmes données en JSON |
+| `/embed/banner` | active announcements, with "Got it" |
+| `/embed/bell` | a 44 × 44 badge with the number of items to read |
+| `/notifs` | the page the bell opens |
+| `/api/notifs` | the same data as JSON |
 
-Deux précautions si vous les affichez dans une `<iframe>` :
+Two precautions if you display them in an `<iframe>`:
 
-- **`X-Frame-Options`** : les vues embarquées doivent être servies par une chaîne qui
-  n'interdit pas le cadrage, sinon la page reste blanche sans erreur serveur.
-- **Une iframe capte les clics de sa zone, même vide.** Ne la posez pas au-dessus d'éléments
-  cliquables.
+- **`X-Frame-Options`**: embedded views must be served by a chain that does not forbid framing,
+  otherwise the page stays blank with no server error.
+- **An iframe captures clicks in its area, even empty.** Do not place it over clickable elements.
 
-## 11 bis. Supervision (optionnel)
+## 11 bis. Monitoring (optional)
 
-Bouée peut publier des métriques Prometheus. C'est **optionnel** : une
-installation normale n'en a pas besoin, et rien ne démarre sans qu'on le demande.
+Bouée can publish Prometheus metrics. It is **optional**: a normal installation does not need it, and
+nothing starts unless asked.
 
-Le service `exporter` porte `profiles: ["supervision"]`, donc un `docker compose
-up -d` ordinaire l'ignore. Pour l'activer :
+The `exporter` service carries `profiles: ["supervision"]`, so an ordinary `docker compose up -d`
+ignores it. To enable it:
 
-1. créer un réseau que Prometheus partage avec Bouée — par défaut `obs_net` :
-   `docker network create obs_net` (ou indiquer un réseau existant dans `OBS_NET`) ;
-2. décommenter `COMPOSE_PROFILES=supervision` dans `.env`, ou passer
+1. create a network Prometheus shares with Bouée — `obs_net` by default:
+   `docker network create obs_net` (or point `OBS_NET` at an existing network);
+2. uncomment `COMPOSE_PROFILES=supervision` in `.env`, or pass
    `docker compose --profile supervision up -d`.
 
-L'exporteur écoute sur le port **9101**, en texte Prometheus, à l'adresse
-`bouee-exporter:9101/metrics`. Il ne parle pas à l'application : il lit
-`data/bouee.db` **en lecture seule** (il en copie le fichier, il n'y écrit
-jamais), et aucun port n'est publié sur l'hôte.
+The exporter listens on port **9101**, in Prometheus text format, at
+`bouee-exporter:9101/metrics`. It does not talk to the application: it reads `data/bouee.db`
+**read-only** (it copies the file, it never writes to it), and no port is published on the host.
 
-Métriques utiles, toutes préfixées `bouee_` : `conversations_total`,
-`unanswered_threads`, `messages_total`, `messages_last_hour`,
-`oldest_unanswered_seconds` (l'ancienneté de l'attente la plus longue),
-`messages_by_topic`, `database_bytes`. Plus une jauge à part, `bouee_exporter_up`,
-qui vaut 0 quand l'exporteur ne parvient plus à lire la base : c'est elle qui
-distingue « Bouée muette » de « exporteur muet », que `up == 0` ne verrait pas.
+Useful metrics, all prefixed `bouee_`: `conversations_total`, `unanswered_threads`, `messages_total`,
+`messages_last_hour`, `oldest_unanswered_seconds` (age of the longest wait), `messages_by_topic`,
+`database_bytes`. Plus a separate gauge, `bouee_exporter_up`, which is 0 when the exporter can no
+longer read the database: that is what distinguishes "Bouée is mute" from "the exporter is mute",
+which `up == 0` would not see.
 
-Exemple de saisie Prometheus :
+Example Prometheus scrape config:
 
 ```yaml
   - job_name: bouee
@@ -393,23 +386,24 @@ Exemple de saisie Prometheus :
       - targets: ["bouee-exporter:9101"]
 ```
 
-## 12. Dépannage
+## 12. Troubleshooting
 
-| Symptôme | Cause probable |
+| Symptom | Likely cause |
 |---|---|
-| Toutes les pages répondent `404 {"error": "page absente"}` | fichiers statiques introuvables : vérifier que `static/` est à côté de `app.py`, ou définir `BOUEE_INDEX` |
-| `401 {"error": "non authentifié"}` partout | le proxy ne pose pas les en-têtes, ou les noms ne correspondent pas (`BOUEE_HDR_*`) |
-| L'interface s'affiche mais tout échoue | l'identité arrive sur les pages mais pas sur `/api/*` : vérifier que le proxy couvre bien tous les chemins |
-| Un utilisateur voit les fils d'un autre | `SAV_GROUPS` trop large : il contient un groupe que ce compte possède |
-| Le conteneur s'arrête avec `read_only` | une écriture hors `/data` ou `/tmp` ; `PYTHONDONTWRITEBYTECODE=1` est indispensable |
-| Un port « déjà utilisé » au démarrage | une ancienne instance tourne encore : `docker ps`, ou `ss -ltnp` si vous lancez hors Docker |
+| Every page answers `404 {"error": "page absente"}` | static files not found: check that `static/` sits next to `app.py`, or set `BOUEE_INDEX` |
+| `401 {"error": "non authentifié"}` everywhere | the proxy is not setting the headers, or the names do not match (`BOUEE_HDR_*`) |
+| The interface renders but everything fails | identity reaches the pages but not `/api/*`: check that the proxy covers every path |
+| A user sees someone else's threads | `SAV_GROUPS` too broad: it contains a group that account belongs to |
+| The container stops with `read_only` | a write outside `/data` or `/tmp`; `PYTHONDONTWRITEBYTECODE=1` is mandatory |
+| "Port already in use" at start-up | an older instance is still running: `docker ps`, or `ss -ltnp` if you run outside Docker |
 
-## 13. Ce que Bouée ne fait pas
+## 13. What Bouée does not do
 
-- Pas de mot de passe, pas de compte, pas de 2FA : c'est le travail du proxy.
-- Pas d'envoi d'e-mail.
-- Pas de chiffrement de la base : les messages sont en clair dans le fichier SQLite.
-- Pas de canal direct entre deux utilisateurs : tout passe par un guichet.
+- No password, no account, no 2FA: that is the proxy's job.
+- No **inbound** mail: you cannot open a case by writing to an address. Mail goes out, it does not
+  come in.
+- No database encryption: messages sit in clear text inside the SQLite file.
+- No direct channel between two users: everything goes through a box.
 
-Ces choix sont documentés plutôt que contournés — les ajouter changerait le modèle de
-sécurité, pas seulement une option.
+These choices are documented rather than worked around — adding them would change the security
+model, not just an option.

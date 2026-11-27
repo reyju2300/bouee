@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
-"""Bouée — fil de support privé entre utilisateurs et S.A.V.
+"""Bouée — private support thread between users and the support team.
 
-Trois notions, trois rôles distincts :
-  * une BOÎTE est un guichet et définit QUI LIT (un ou plusieurs groupes Authelia) ;
-  * une CONVERSATION est un sujet, ouvert par un utilisateur dans une boîte ;
-  * une ÉTIQUETTE qualifie la nature du message (médiathèque, accès, parc…), pour
-    trier et compter sans changer le routage.
+Three notions, three distinct roles:
+  * a BOX is a counter and defines WHO READS (one or more Authelia groups);
+  * a CONVERSATION is a subject, opened by a user in a box;
+  * a LABEL qualifies the nature of the message (media library, access, fleet...), to
+    sort and count without changing routing.
 
-Identité : fournie par Authelia via Traefik (Remote-User / Remote-Groups /
-Remote-Email). Aucun compte, aucun mot de passe côté Bouée.
+Identity: provided by Authelia through Traefik (Remote-User / Remote-Groups /
+Remote-Email). No account, no password on the Bouée side.
 
-Agent machine : un jeton par agent, créé dans les paramètres ; seule son
-empreinte SHA-256 est conservée en base. Un appel portant
-`Authorization: Bearer <jeton>` est traité comme cet agent, avec SES boîtes
-et SES étiquettes. `BOUEE_TOKEN` reste accepté pour compatibilité et vaut
-« toutes les boîtes ».
+Machine agent: one token per agent, created in the settings; only its
+SHA-256 fingerprint is kept in the database. A call carrying
+`Authorization: Bearer *** is handled as that agent, with ITS boxes
+and ITS labels. `BOUEE_TOKEN` is still accepted for compatibility and means
+"all the boxes".
 """
 import hashlib
 import json
 import os
 import re
 import secrets
+import socket
 import sqlite3
 import threading
 import time
@@ -29,49 +30,60 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 DB_PATH = os.environ.get("BOUEE_DB", "/data/bouee.db")
-# Le défaut se déduit de l'emplacement du fichier, pas d'un chemin de conteneur :
-# hors conteneur, `/app/static/index.html` n'existe pas et l'application démarre
-# puis répond « page absente » (404) sur toutes les pages, alors que l'API
-# fonctionne — mesuré le 2026-11-26 en installation vierge.
+# The default is deduced from the location of the file, not from a container path:
+# outside a container, `/app/static/index.html` does not exist and the application starts
+# then answers `page absente` (404) on every page, while the API
+# works — measured on 2026-11-26 on a fresh install.
 STATIC_INDEX = os.environ.get("BOUEE_INDEX") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
 AGENT_GROUPS = {g.strip() for g in os.environ.get("SAV_GROUPS", "sav").split(",") if g.strip()}
-# Titre affiché : le nom du service chez celui qui l'installe. Défaut neutre.
+# Displayed title: the name of the service at the person installing it. Neutral default.
 TITRE = os.environ.get("BOUEE_TITRE") or "Bouée"
 
-# Mode démonstration : accès sans proxy, pour essayer l'application en local.
-# Il ne s'applique QUE si la requête n'apporte aucune identité — un proxy qui
-# en fournit une garde la main. Ne jamais l'activer sur une instance exposée.
+# Demonstration mode: access without a proxy, to try the application locally.
+# It applies ONLY if the request brings no identity — a proxy that
+# provides one keeps control. Never enable it on an exposed instance.
 DEMO = os.environ.get("BOUEE_DEMO", "").strip().lower() in ("1", "true", "oui", "yes")
 
-# Boîtes : `id|libellé|groupe1,groupe2` séparées par `;`.
-# Une boîte est lue par les membres de ses groupes ; tout utilisateur authentifié
-# peut y écrire, c'est le guichet qu'on choisit, pas un privilège.
+# Trusted proxy(ies): ONLY those may designate the user through
+# a header. The name is resolved by the Docker DNS, and resolved again as soon as a
+# comparison fails (a recreated container changes IP). Value "-" or empty:
+# no header is trusted, only a token authenticates.
+PROXYS_DE_CONFIANCE = os.environ.get("BOUEE_PROXYS") or "traefik"
+# Port dedicated to machine agents: no header is trusted there. 0 = no listening.
+try:
+    PORT_AGENT = int(os.environ.get("BOUEE_PORT_AGENT") or 8001)
+except ValueError:
+    PORT_AGENT = 0
+
+# Boxes: `id|label|group1,group2` separated by `;`.
+# A box is read by the members of its groups; every authenticated user
+# may write into it, it is the counter one chooses, not a privilege.
 BOXES_RAW = os.environ.get("BOUEE_BOXES") or "sav|Le S.A.V.|sav,admins"
 
-# Étiquettes : `id|libellé` séparées par `;`. Liste fermée — un champ libre ne se
-# compte pas et ne se filtre pas.
-# `or` et non le defaut de get() : le compose injecte la variable VIDE quand elle
-# n'est pas definie dans .env, et `os.environ.get(nom, defaut)` renverrait "" —
-# le defaut ne s'appliquerait jamais. Mesure le 2026-11-26 : une seule etiquette
-# « Autre » dans l'interface pour cette raison exacte.
+# Labels: `id|label` separated by `;`. Closed list — a free field is neither
+# counted nor filtered.
+# `or` and not the default of get(): the compose injects the variable EMPTY when it
+# is not defined in .env, and `os.environ.get(nom, defaut)` would return "" —
+# the default would never apply. Measured on 2026-11-26: a single label
+# `Autre` in the interface for this exact reason.
 TOPICS_RAW = os.environ.get("BOUEE_TOPICS") or (
-    # Neutres à dessein : ce fichier est distribué, il ne doit pas nommer les
-    # services d'une installation particulière. Les bases existantes gardent
-    # les libellés qu'elles ont déjà ; ceux-ci ne servent qu'à amorcer.
+    # Neutral on purpose: this file is distributed, it must not name the
+    # services of a particular installation. Existing databases keep
+    # the labels they already have; these only serve to seed.
     "connexion|Connexion / comptes;medias|Médias (films, séries);photos|Photos;"
     "fichiers|Fichiers et documents;lecture|Lecture (livres, BD);maison|Maison connectée;"
     "reseau|Réseau / VPN;applications|Applications web;site|Site public;autre|Autre / je ne sais pas"
 )
 
-# Noms d'en-têtes configurables : le défaut (Remote-*) est celui d'Authelia,
-# d'authentik et d'oauth2-proxy.
-# SMTP pour les notifications par mail. Le mot de passe vient de l'environnement
-# (secrets.env), jamais de la base : c'est un secret, pas un réglage d'usage.
-# Niveau de journalisation : `normal` (défaut) garde les événements métier et
-# les erreurs mais tait les lectures de polling — le front interroge deux fois
-# toutes les 4 s par onglet, soit plus de 40 000 lignes par jour qui noient tout
-# le reste. `debug` dit tout, `quiet` ne garde que les erreurs.
+# Configurable header names: the default (Remote-*) is the one of Authelia,
+# of authentik and of oauth2-proxy.
+# SMTP for the mail notifications. The password comes from the environment
+# (secrets.env), never from the database: it is a secret, not a usage setting.
+# Logging level: `normal` (default) keeps the business events and
+# the errors but silences the polling reads — the front polls twice
+# every 4 s per tab, that is more than 40 000 lines per day that drown
+# everything else. `debug` says everything, `quiet` keeps only the errors.
 _SEUIL = {"quiet": 0, "normal": 1, "debug": 2}
 _RANG = {"erreur": 0, "normal": 1, "debug": 2}
 NIVEAU_LOG = (os.environ.get("BOUEE_LOG") or "normal").strip().lower()
@@ -102,11 +114,11 @@ MAX_MSG = 4000
 MAX_SUJET = 120
 MAX_BODY = 16384
 
-# ---------- langues ---------------------------------------------------------
-# La liste vient du compose (`BOUEE_LANGUES`, séparée par des virgules). La
-# première est celle de repli : elle sert quand la préférence d'un utilisateur
-# n'est plus proposée. Une langue inconnue est ignorée au démarrage plutôt que
-# de faire tomber le conteneur.
+# ---------- languages -------------------------------------------------------
+# The list comes from the compose (`BOUEE_LANGUES`, comma separated). The
+# first one is the fallback: it serves when the preference of a user
+# is no longer offered. An unknown language is ignored at startup rather than
+# bringing the container down.
 LANGUES = tuple(
     dict.fromkeys(l.strip().lower()
                   for l in (os.environ.get("BOUEE_LANGUES") or "en").split(",")
@@ -117,17 +129,17 @@ _DICOS = {}
 
 
 def dictionnaire(langue):
-    """Charge `static/i18n/<langue>.json`, une fois par processus.
+    """Loads `static/i18n/<language>.json`, once per process.
 
-    Une langue absente retombe sur le repli, puis sur un dictionnaire vide : une
-    page sans traduction reste lisible, elle n'affiche simplement pas ses clés.
+    A missing language falls back to the fallback one, then to an empty dictionary: a
+    page without translation stays readable, it simply does not display its keys.
     """
     if langue in _DICOS:
         return _DICOS[langue]
-    # Les dictionnaires suivent l'index, mais ils sont livrés avec le code : si
-    # `BOUEE_INDEX` désigne une page ailleurs (démonstration, page de test), on
-    # cherche aussi à côté du script plutôt que de renvoyer un dictionnaire vide
-    # — ce qui afficherait la clé française en guise de traduction.
+    # The dictionaries follow the index, but they are shipped with the code: if
+    # `BOUEE_INDEX` points to a page elsewhere (demonstration, test page), one
+    # also looks next to the script rather than returning an empty dictionary
+    # — which would display the French key as a translation.
     bases = [os.path.dirname(STATIC_INDEX),
              os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")]
     for essai in (langue, LANGUE_REPLI):
@@ -143,8 +155,8 @@ def dictionnaire(langue):
 
 
 def tr(cle, langue, **vars):
-    """Traduit une clé. Une clé absente renvoie son propre nom : le trou se voit
-    au lieu de passer inaperçu."""
+    """Translates a key. A missing key returns its own name: the gap shows
+    instead of going unnoticed."""
     texte = dictionnaire(langue).get(cle) or cle
     for nom, valeur in vars.items():
         texte = texte.replace("{" + nom + "}", str(valeur))
@@ -152,11 +164,11 @@ def tr(cle, langue, **vars):
 
 
 def _traduire_erreur(message, langue):
-    """Traduit un message d'erreur du serveur.
+    """Translates a server error message.
 
-    Certains sont construits par concaténation (« boîte inconnue : nas ») : on
-    cherche alors la plus longue clé qui en est le préfixe, et on traduit ce
-    préfixe en gardant la fin telle quelle.
+    Some are built by concatenation ("boîte inconnue : nas"): we then look for
+    the longest key that is a prefix of it, and translate that prefix while
+    keeping the end as is.
     """
     if not langue or langue == "fr":
         return message
@@ -173,10 +185,33 @@ def _traduire_erreur(message, langue):
 
 
 def langue_demandee(valeur):
-    """Normalise un code de langue. « de-CH » et « fr_CA » sont ramenés à « de »
-    et « fr » ; une langue non proposée renvoie None."""
+    """Normalises a language code. "de-CH" and "fr_CA" are reduced to "de"
+    and "fr"; a language not offered returns None."""
     base = (valeur or "").strip().lower().replace("_", "-").split("-")[0]
     return base if base in LANGUES else None
+_IPS_PROXY = {"at": 0.0, "ips": set()}
+
+
+def ips_proxy():
+    """Addresses of the trusted proxies, refreshed once per minute."""
+    maintenant = time.time()
+    if maintenant - _IPS_PROXY["at"] < 60:
+        return _IPS_PROXY["ips"]
+    ips = set()
+    for nom in re.split(r"[,;]", PROXYS_DE_CONFIANCE):
+        nom = nom.strip()
+        if not nom or nom == "-":
+            continue
+        try:
+            for info in socket.getaddrinfo(nom, None):
+                ips.add(info[4][0])
+        except OSError:
+            log("erreur", f"[identité] proxy de confiance introuvable : {nom!r}")
+    _IPS_PROXY["ips"] = ips
+    _IPS_PROXY["at"] = maintenant
+    return ips
+
+
 RATE_PER_MIN = 30
 SAV_LABEL = "Le S.A.V."
 _OWNER = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -184,8 +219,8 @@ _rate = {}
 
 
 def _secret(name, default=""):
-    """Variable ou fichier. Convention du parc : les secrets vivent dans un
-    fichier 600 monté par Docker secret, jamais dans .env ni dans le compose."""
+    """Variable or file. Fleet convention: secrets live in a 600
+    file mounted by Docker secret, never in .env nor in the compose file."""
     direct = os.environ.get(name, "").strip()
     if direct:
         return direct
@@ -202,9 +237,9 @@ def _secret(name, default=""):
 BOT_TOKEN = _secret("BOUEE_TOKEN")
 
 
-# ---------- configuration déclarative --------------------------------------
+# ---------- declarative configuration --------------------------------------
 def _parse_boxes(raw):
-    """`id|libellé|groupe1,groupe2` → liste de dicts. Ignore les entrées invalides."""
+    """`id|label|group1,group2` -> list of dicts. Invalid entries are ignored."""
     out = []
     for morceau in raw.split(";"):
         parts = [p.strip() for p in morceau.split("|")]
@@ -223,7 +258,7 @@ def _parse_boxes(raw):
 
 
 def _parse_topics(raw):
-    """`id|libellé` → liste de dicts ; l'ordre est celui de l'interface."""
+    """`id|label` -> list of dicts; the order is the one of the interface."""
     out = []
     for morceau in raw.split(";"):
         parts = [p.strip() for p in morceau.split("|")]
@@ -242,19 +277,19 @@ DEFAULT_TOPIC = TOPICS[0]["id"]
 
 
 def lire_topics(conn):
-    """Étiquettes dans l'ordre d'affichage — la base fait foi depuis la v5."""
+    """Labels in display order — the database is authoritative since v5."""
     return [{"id": r["id"], "label": r["label"]}
             for r in conn.execute("SELECT id, label FROM topics ORDER BY position, id")]
 
 
 def ids_topics(conn):
-    """Identifiants valides, pour refuser une étiquette inconnue à l'écriture."""
+    """Valid identifiers, to refuse an unknown label on write."""
     return {r["id"] for r in conn.execute("SELECT id FROM topics")}
 
 
 def ids_topics_db():
-    """Même chose quand aucune transaction n'est ouverte : plusieurs handlers
-    valident l'étiquette avant d'écrire, donc avant leur `with tx()`."""
+    """Same thing when no transaction is open: several handlers
+    validate the label before writing, therefore before their `with tx()`."""
     with tx() as conn:
         return ids_topics(conn)
 
@@ -269,9 +304,9 @@ def db():
 
 @contextmanager
 def tx():
-    """Transaction explicite : commit si tout passe, rollback sinon, fermeture
-    systématique. Le suivi implicite de sqlite3 n'est pas fiable ici — une
-    écriture validée seulement dans la connexion courante est un fil perdu."""
+    """Explicit transaction: commit if everything passes, rollback otherwise,
+    systematic close. The implicit tracking of sqlite3 is not reliable here — a
+    write validated only in the current connection is a lost thread."""
     conn = db()
     try:
         yield conn
@@ -370,10 +405,10 @@ def _seed_boxes(conn):
         )
 
 
-# ---------- réglages modifiables par le S.A.V. ------------------------------
-# Valeurs par défaut ; la table `settings` les surcharge. Un réglage se relit à
-# chaque usage (pas de cache) : une modification dans la page de configuration
-# prend effet au message suivant, sans redémarrage.
+# ---------- settings editable by the support team ---------------------------
+# Default values; the `settings` table overrides them. A setting is re-read on
+# every use (no cache): a change in the configuration page
+# takes effect on the next message, without a restart.
 REGLAGES = {
     "accuse_actif": ("1", "Envoyer un accusé de réception à l'ouverture d'un cas"),
 
@@ -384,21 +419,21 @@ REGLAGES = {
     ),
     "cloture_auto_jours": ("0", "Clôture automatique après N jours d'inactivité (0 = jamais)"),
 
-    # Notifications par mail. Désactivées par défaut : rien ne sort du NAS tant
-    # que quelqu'un ne l'a pas demandé, et le mode simulation est actif en plus.
+    # Mail notifications. Disabled by default: nothing leaves the NAS until
+    # someone has asked for it, and the simulation mode is active on top of that.
     "mail_actif": ("0", "Prévenir l'utilisateur par mail quand le S.A.V. répond"),
     "mail_contenu": ("resume", "Contenu du mail : resume (générique + lien) ou complet (texte réel)"),
-    "mail_quand": ("tout", "Quand prévenir : tout, premiere_cloture, jamais"),
+    "mail_quand": ("tout", "Quand prévenir : tout (une fois par série de réponses non lues), premiere_cloture, jamais"),
     "mail_simulation": ("1", "Mode simulation : écrire le mail dans le journal sans l'envoyer"),
-    # Textes des mails. Personnalisables : « Le S.A.V. » n'a de sens que sur une
-    # installation donnée, et chaque parc veut sa signature. Variables : {sujet}
-    # et {lien} (l'URL directe de la conversation).
+    # Mail texts. Customisable: `Le S.A.V.` only makes sense on a given
+    # installation, and every fleet wants its own signature. Variables: {sujet}
+    # and {lien} (the direct URL of the conversation).
 }
 
-# ---------- textes personnalisables ----------------------------------------
-# Un texte par langue proposée. Vide = le texte intégré de cette langue, lu dans
-# le dictionnaire i18n : personne n'a à écrire quoi que ce soit pour que ça
-# fonctionne, et celui qui personnalise assume sa langue (il écrit pour tous).
+# ---------- customisable texts ----------------------------------------------
+# One text per offered language. Empty = the built-in text of that language, read in
+# the i18n dictionary: nobody has to write anything for it to
+# work, and whoever customises takes on their language (they write for all).
 TEXTES_PERSONNALISABLES = {
     "accuse_texte": "Texte de l'accusé de réception",
     "cloture_texte": "Message envoyé à l'utilisateur à la clôture",
@@ -408,8 +443,8 @@ TEXTES_PERSONNALISABLES = {
     "mail_signature": "Signature ajoutée au bas du mail",
 }
 
-# Le texte intégré, en français — c'est la clé du dictionnaire. La traduction
-# vient de `tr()`.
+# The built-in text, in French — it is the key of the dictionary. The translation
+# comes from `tr()`.
 TEXTES_DEFAUT = {
     "accuse_texte": "Message bien reçu. Le S.A.V. a été prévenu et répond sous 24 à 48 h.",
     "cloture_texte": "Cette issue est close. Si le problème revient, ouvrez un nouveau sujet.",
@@ -425,16 +460,16 @@ for _cle, _desc in TEXTES_PERSONNALISABLES.items():
 
 
 def texte_reglage(cfg, cle, langue):
-    """Texte d'un message, dans cette langue.
+    """Text of a message, in this language.
 
-    Le texte écrit par l'administrateur pour cette langue s'il existe ; sinon le
-    texte intégré, traduit. C'est ce qui rend la personnalisation facultative
-    sans jamais laisser un message vide.
+    The text written by the administrator for this language if it exists; otherwise
+    the built-in text, translated. That is what makes customisation optional
+    without ever leaving a message empty.
     """
     valeur = (cfg.get(f"{cle}_{langue}") or "").strip()
     if not valeur and langue != LANGUE_REPLI:
-        # Une langue non renseignée retombe sur celle de repli : mieux vaut un
-        # message dans une autre langue qu'aucun message.
+        # A language left empty falls back on the fallback one: a
+        # message in another language is better than no message.
         valeur = (cfg.get(f"{cle}_{LANGUE_REPLI}") or "").strip()
     if valeur:
         return valeur
@@ -442,9 +477,9 @@ def texte_reglage(cfg, cle, langue):
 
 
 def langue_de_user(conn, user):
-    """Langue enregistrée d'un utilisateur, sans requête HTTP donc sans cookie.
-    Sert quand on écrit à quelqu'un d'autre : le mail de réponse, la clôture
-    automatique d'un cas appartenant à un tiers."""
+    """Recorded language of a user, without HTTP request therefore without cookie.
+    Used when writing to someone else: the answer mail, the automatic closure
+    of a case belonging to a third party."""
     try:
         r = conn.execute("SELECT langue FROM preferences WHERE user=?", (user,)).fetchone()
         if r and r["langue"] in LANGUES:
@@ -455,8 +490,8 @@ def langue_de_user(conn, user):
 
 
 def _gabarit(modele, sujet, lien):
-    """Remplace les variables d'un texte de réglage. Un texte vide reste vide :
-    on n'impose jamais de phrase à quelqu'un qui n'en a pas écrit."""
+    """Replaces the variables of a settings text. An empty text stays empty:
+    we never impose a sentence on someone who has not written one."""
     return (modele or "").replace("{sujet}", sujet).replace("{lien}", lien)
 
 
@@ -466,10 +501,10 @@ def _lien_conversation(conv_id):
 
 
 def envoyer_mail(destinataire, sujet, corps):
-    """Envoie un message par SMTP. Ne lève jamais : retourne (ok, motif).
+    """Sends a message by SMTP. Never raises: returns (ok, reason).
 
-    `smtplib` et `email` sont dans la bibliothèque standard — aucune dépendance
-    ajoutée à l'image, ce qui est la propriété qui rend Bouée distribuable."""
+    `smtplib` and `email` are in the standard library — no dependency added
+    to the image, which is the property that makes Bouée distributable."""
     if not SMTP_HOST:
         return False, "SMTP non configuré (BOUEE_SMTP_HOST absent)"
     import smtplib
@@ -491,8 +526,8 @@ def envoyer_mail(destinataire, sujet, corps):
 
 
 def corps_mail(cfg, sujet_conv, texte, evenement, lien, langue=LANGUE_REPLI):
-    """Corps du mail, construit depuis les réglages et dans la langue du
-    destinataire. Isolé pour être testable sans SMTP."""
+    """Body of the mail, built from the settings and in the language of the
+    recipient. Isolated to be testable without SMTP."""
     if cfg.get("mail_contenu") == "complet":
         cle = "mail_texte_cloture" if evenement == "cloture" else "mail_texte_reponse"
         modele = texte_reglage(cfg, cle, langue)
@@ -504,20 +539,33 @@ def corps_mail(cfg, sujet_conv, texte, evenement, lien, langue=LANGUE_REPLI):
     signature = texte_reglage(cfg, "mail_signature", langue).strip()
     if signature:
         corps += f"{signature}\n\n"
-    # Le lien en pied n'est ajouté que si le texte RÉELLEMENT utilisé ne le
-    # contient pas déjà. Regarder tous les textes confondus supprimait le lien
-    # dès que {lien} apparaissait dans un modèle inutilisé — vu par test_v13.
+    # The footer link is only added if the text REALLY used does not
+    # already contain it. Looking at all texts merged removed the link
+    # as soon as {lien} appeared in an unused template — seen by test_v13.
     if lien and "{lien}" not in (modele or ""):
         corps += tr("Lire la conversation : {lien}", langue, lien=lien) + "\n"
     return corps
 
 
-def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
-    """Prévient l'utilisateur par mail, selon les réglages.
+def _oublier_notification(message_id):
+    """Erases the trace of a send that did not take place.
 
-    Appelée APRÈS l'écriture du message et hors transaction : un SMTP lent ne
-    doit pas tenir la base, et un échec d'envoi ne doit pas empêcher la réponse
-    d'exister. L'anti-doublon est porté par `UNIQUE(message_id)`."""
+    The line is written BEFORE the send (it is the one carrying the anti-duplicate);
+    leaving it in place after a failure made one believe a mail had gone out, and
+    `UNIQUE(message_id)` forbade any new attempt."""
+    try:
+        with tx() as conn:
+            conn.execute("DELETE FROM notifications WHERE message_id=?", (message_id,))
+    except Exception as e:
+        log("erreur", f"[mail] trace non effacée pour {message_id} : {type(e).__name__}")
+
+
+def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
+    """Notifies the user by mail, according to the settings.
+
+    Called AFTER the writing of the message and outside a transaction: a slow SMTP
+    must not hold the database, and a send failure must not prevent the answer
+    from existing. The anti-duplicate is carried by `UNIQUE(message_id)`."""
     try:
         with tx() as conn:
             cfg = reglages(conn)
@@ -526,31 +574,54 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
             if role == "user":
                 return
             if auto and evenement != "cloture":
-                return          # l'accusé est déjà dans l'application : inutile par mail
+                return          # the acknowledgement is already in the application: useless by mail
             conv = conn.execute("SELECT * FROM conversations WHERE id=?",
                                 (conv_id,)).fetchone()
             if not conv:
                 return
             if cfg.get("mail_quand") == "premiere_cloture" and evenement != "cloture":
-                # « premiere_cloture » = la première réponse, puis la clôture.
+                # `premiere_cloture` = the first answer, then the closure.
                 n = conn.execute(
                     "SELECT COUNT(*) FROM messages WHERE conv_id=? AND role IN ('sav','agent')"
                     " AND auto=0", (conv_id,)).fetchone()[0]
                 if n != 1:
                     return
+            # A mail is a SUMMONS, not a report. The support team writes
+            # often in several messages, as in a chat: without this guard,
+            # three answers in a row produced three mails, whereas the
+            # first one was enough to warn. Nothing is therefore sent if a mail has
+            # already gone out for a message the user has not read yet —
+            # a single summons per series. The closure escapes the rule:
+            # it is information of another nature, often the last signal.
+            if evenement != "cloture":
+                # `Déjà convoqué` = a mail has already gone out for a message that
+                # the user has not read yet. The read mark alone does
+                # not suffice: if mails were disabled at the time of the
+                # previous answer, no summons went out, and the user must
+                # be warned now. A failed send erases its line, so
+                # a failed attempt will be retried on the next answer.
+                deja = conn.execute(
+                    "SELECT 1 FROM notifications WHERE conv_id=? AND message_id>? LIMIT 1",
+                    (conv_id, conv["user_read_upto"] or 0)).fetchone()
+                if deja:
+                    return
             dest = (conv["email"] or "").strip()
             if not dest:
                 log("normal", f"[mail] aucune adresse pour {conv['owner']!r} — rien envoyé")
                 return
-            # Langue du destinataire : sa préférence enregistrée. C'est ici que
-            # la table `preferences` gagne sa place — la requête vient du
-            # navigateur de celui qui répond, pas de celui qui reçoit.
+            # Language of the recipient: their recorded preference. This is where
+            # the `preferences` table earns its place — the request comes from the
+            # browser of the person answering, not of the one receiving.
             langue = langue_de_user(conn, conv["owner"])
             sujet_conv = conv["subject"] or tr("votre conversation", langue)
-            # Une clôture n'est pas une réponse : le libellé doit le dire, sinon
-            # l'utilisateur cherche un message qui n'existe pas.
+            # A closure is not an answer: the label must say so, otherwise
+            # the user looks for a message that does not exist.
             action = tr("Clôture de" if evenement == "cloture" else "Réponse à", langue)
-            sujet = f"[{TITRE}] {action} « {sujet_conv} »"[:120]
+            # A line break in the subject made the mail library raise ValueError;
+            # the notification row being already written, UNIQUE then killed every mail of
+            # the conversation. Neutralised at write time,
+            # and the exception was also what made a forged log line possible.
+            sujet = re.sub(r"[\r\n]+", " ", f"[{TITRE}] {action} « {sujet_conv} »")[:120]
             simulation = cfg.get("mail_simulation") == "1"
             cur = conn.execute(
                 "INSERT OR IGNORE INTO notifications"
@@ -559,7 +630,7 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
                 (conv_id, message_id, dest, sujet,
                  "simulation" if simulation else "reel", int(time.time())))
             if not cur.rowcount:
-                return          # déjà notifié pour ce message
+                return          # already notified for this message
 
         corps = corps_mail(cfg, sujet_conv, texte, evenement,
                           _lien_conversation(conv_id), langue)
@@ -569,12 +640,29 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
         ok, motif = envoyer_mail(dest, sujet, corps)
         if not ok:
             log("erreur", f"[mail] échec vers {dest} : {motif}")
-    except Exception as e:      # une notification ne casse jamais une réponse
+            _oublier_notification(message_id)
+    except Exception as e:      # a notification never breaks an answer
         log("erreur", f"[mail] erreur inattendue : {type(e).__name__}: {e}")
+        _oublier_notification(message_id)
+
+
+def notifier_mail_async(*args, **kwargs):
+    """Sends the notification outside the request thread.
+
+    `envoyer_mail` opens an SMTP connection on every send, with a 15 s timeout.
+    As long as it ran in the request thread, the answer waited for the mail
+    server — several seconds before the message left the input area
+    (measured on 2026-11-27). The database write is already done when we arrive
+    here, and the anti-duplicate `UNIQUE(message_id)` forbids any double send.
+    The thread is `daemon`: when the container stops, a send in progress is lost,
+    as an interrupted synchronous send already was.
+    """
+    threading.Thread(target=notifier_mail, args=args, kwargs=kwargs,
+                     daemon=True, name="mail").start()
 
 
 def reglages(conn):
-    """Tous les réglages, valeurs par défaut comprises."""
+    """All the settings, default values included."""
     out = {k: v[0] for k, v in REGLAGES.items()}
     for r in conn.execute("SELECT key, value FROM settings").fetchall():
         if r["key"] in out:
@@ -590,39 +678,50 @@ def ecrire_reglage(conn, cle, valeur):
     )
 
 
-def cloturer_inactives(conn, jours, cfg=None):
-    """Ferme les conversations inactives depuis `jours` — mais JAMAIS une
-    conversation dont le dernier message non automatique vient de l'utilisateur :
-    ce serait effacer une demande restée sans réponse, exactement ce que le
-    produit sert à ne pas perdre. Retourne le nombre de conversations fermées.
+def cloturer_inactives(conn, jours, cfg=None, boites=None):
+    """Closes the conversations inactive for `jours` — but NEVER a
+    conversation whose last non-automatic message comes from the user:
+    that would erase a request left without answer, exactly what the
+    product is meant not to lose. Returns the number of closed conversations.
 
-    La clôture laisse un dernier message à l'utilisateur (`auto=1`), pour qu'il
-    sache que l'issue est close plutôt que de la découvrir en ne pouvant plus
-    écrire. Le délai est en JOURS : à l'échelle d'un S.A.V. familial, l'heure
-    est une unité fausse, et une config en heures invite à se tromper d'un
-    facteur 24."""
+    The closure leaves a last message to the user (`auto=1`), so that they
+    know the case is closed instead of discovering it by no longer being able
+    to write. The delay is in DAYS: at the scale of a family support team, the hour
+    is a wrong unit, and a config in hours invites a mistake by a
+    factor of 24."""
     if jours <= 0:
         return 0
     seuil = int(time.time()) - jours * 86400
+    # Restriction to the allowed boxes: without it, a token limited to one box
+    # closed the inactive cases of all the others. `boites=None` (the background
+    # loop) keeps the instance scope, which is the policy of the deployment.
+    filtre = ""
+    params = [seuil]
+    if boites is not None:
+        boites = sorted(boites)
+        if not boites:
+            return 0
+        filtre = " AND c.box IN (" + ",".join("?" * len(boites)) + ")"
+        params += boites
     ids = [r["id"] for r in conn.execute(
         """
         SELECT c.id FROM conversations c
-        WHERE c.status='open' AND c.updated_at < ?
+        WHERE c.status='open' AND c.updated_at < ?""" + filtre + """
           AND c.id NOT IN (
             SELECT c2.id FROM conversations c2
             JOIN messages m ON m.id = (SELECT MAX(id) FROM messages
                                        WHERE conv_id=c2.id AND auto=0)
             WHERE m.role='user'
           )
-        """, (seuil,)).fetchall()]
+        """, tuple(params)).fetchall()]
     if not ids:
         return 0
     now = int(time.time())
     for i in ids:
         conn.execute("UPDATE conversations SET status='closed' WHERE id=?", (i,))
-        # Chaque cas a son propriétaire, donc sa langue : le message de clôture
-        # est écrit dans celle de la personne concernée, pas dans celle de
-        # l'administrateur qui a réglé le délai.
+        # Each case has its owner, therefore its language: the closure message
+        # is written in the one of the person concerned, not in the one of
+        # the administrator who set the delay.
         if cfg:
             prop = conn.execute("SELECT owner FROM conversations WHERE id=?", (i,)).fetchone()
             texte = texte_reglage(cfg, "cloture_texte",
@@ -635,11 +734,11 @@ def cloturer_inactives(conn, jours, cfg=None):
 
 
 def boucle_cloture():
-    """Fil de fond : vérifie le réglage et ferme ce qui doit l'être.
+    """Background thread: checks the setting and closes what must be closed.
 
-    Pourquoi un fil et non une tâche au moment de la lecture : les métriques et
-    les alertes doivent voir l'état réel, sinon une conversation fermée la nuit
-    resterait comptée « ouverte » jusqu'au prochain passage d'un utilisateur."""
+    Why a thread and not a task at read time: the metrics and the alerts must
+    see the real state, otherwise a conversation closed at night would stay
+    counted "open" until the next visit of a user."""
     while True:
         try:
             with tx() as conn:
@@ -648,19 +747,19 @@ def boucle_cloture():
                 n = cloturer_inactives(conn, jours, cfg)
                 if n:
                     log("normal", f"clôture automatique : {n} conversation(s) fermée(s) après {jours} j")
-        except Exception as e:      # une erreur de fond ne doit pas tuer le fil
+        except Exception as e:      # a background error must not kill the thread
             log("erreur", f"clôture automatique en erreur : {type(e).__name__}: {e}")
-        time.sleep(900)             # toutes les 15 minutes
+        time.sleep(900)             # every 15 minutes
 
 
 def init_db():
-    """Crée le schéma v2. Une base v1 (threads/messages par owner) est reprise
-    en une conversation par fil, dans la première boîte : la copie coûte trois
-    requêtes, et les essais existants ne sont pas à jeter par principe.
+    """Creates the v2 schema. A v1 database (threads/messages per owner) is taken
+    over as one conversation per thread, in the first box: the copy costs three
+    queries, and the existing trials are not to be thrown away on principle.
 
-    L'ordre compte : les tables v1 sont renommées AVANT `executescript`, sinon
-    `CREATE TABLE IF NOT EXISTS messages` laisse l'ancienne en place et l'index
-    sur `conv_id` échoue (`no such column`)."""
+    The order matters: the v1 tables are renamed BEFORE `executescript`, otherwise
+    `CREATE TABLE IF NOT EXISTS messages` leaves the old one in place and the index
+    on `conv_id` fails (`no such column`)."""
     with tx() as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         v1 = conn.execute(
@@ -676,10 +775,10 @@ def init_db():
             ).fetchone() and conn.execute("ALTER TABLE messages RENAME TO messages_v1")
         conn.executescript(SCHEMA_V2)
         _seed_boxes(conn)
-        # v5 : les étiquettes quittent le YAML pour la base. Ce sont des
-        # paramètres d'usage — on en ajoute une le jour où on branche un
-        # appareil, sans reconstruire le conteneur. `BOUEE_TOPICS` ne sert plus
-        # qu'à amorcer une base neuve.
+        # v5: the labels leave the YAML for the database. They are
+        # usage settings — one is added the day a device is
+        # connected, without rebuilding the container. `BOUEE_TOPICS` now only serves
+        # to seed a new database.
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS topics (
                 id       TEXT PRIMARY KEY,
@@ -693,9 +792,9 @@ def init_db():
                     "INSERT OR IGNORE INTO topics(id, label, position) VALUES(?,?,?)",
                     (t["id"], t["label"], i))
 
-        # v6 : jetons d'agent. Le jeton en clair n'est JAMAIS stocké — seule son
-        # empreinte SHA-256 l'est, comme pour une clé d'API. Une copie de la base
-        # ne permet donc pas de s'authentifier.
+        # v6: agent tokens. The clear token is NEVER stored — only its
+        # SHA-256 fingerprint is, as for an API key. A copy of the database
+        # therefore does not allow authenticating.
         conn.execute("""
             CREATE TABLE IF NOT EXISTS agent_tokens (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -709,19 +808,19 @@ def init_db():
             )
         """)
 
-        # v6 aussi : le rôle machine portait un nom propre dans la première
-        # version, celui de l'agent installé à l'origine. Un logiciel publié ne
-        # peut pas dépendre du nom d'un agent particulier : la valeur historique
-        # est conservée dans le SQL ci-dessous (des bases l'ont encore), mais
-        # tout ce qui est écrit ici s'appelle désormais « agent ».
-        # SQLite ne modifie pas une contrainte CHECK en place : la table est
-        # reconstruite et la valeur renommée.
+        # v6 too: the machine role carried a proper name in the first
+        # version, the one of the agent installed originally. Published software
+        # cannot depend on the name of a particular agent: the historical value
+        # is kept in the SQL below (some databases still have it), but
+        # everything written here is now called `agent`.
+        # SQLite does not modify a CHECK constraint in place: the table is
+        # rebuilt and the value renamed.
         sql_messages = conn.execute(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name='messages'"
         ).fetchone()
-        # La condition porte sur le SCHÉMA, pas sur une valeur : toute base dont
-        # la contrainte n'admet pas encore `agent` est reconstruite, quel que
-        # soit le nom que portait le rôle machine. Aucun nom propre en dur.
+        # The condition bears on the SCHEMA, not on a value: every database whose
+        # constraint does not yet accept `agent` is rebuilt, whatever
+        # name the machine role carried. No proper name hard-coded.
         if sql_messages and "'agent'" not in (sql_messages["sql"] or ""):
             conn.execute("""
                 CREATE TABLE messages_v6 (
@@ -746,8 +845,8 @@ def init_db():
             conn.execute("ALTER TABLE messages_v6 RENAME TO messages")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conv_id, id)")
             log("normal", "migration v6 : le rôle machine devient « agent »")
-        # v3 : colonne `auto` (accusés) sur une base qui existe déjà. ALTER n'a
-        # pas de `IF NOT EXISTS`, donc on interroge le schéma réel.
+        # v3: `auto` column (acknowledgements) on a database that already exists. ALTER has
+        # no `IF NOT EXISTS`, so the real schema is queried.
         cols_notif = {r["name"] for r in conn.execute("PRAGMA table_info(notifications)")}
         if cols_notif and "sujet" not in cols_notif:
             conn.execute("ALTER TABLE notifications ADD COLUMN sujet TEXT NOT NULL DEFAULT ''")
@@ -757,9 +856,9 @@ def init_db():
         for cle, (val, _) in REGLAGES.items():
             conn.execute("INSERT OR IGNORE INTO settings(key, value, updated_at) VALUES(?,?,?)",
                          (cle, val, int(time.time())))
-        # Le délai de clôture est passé des heures aux jours : une valeur déjà
-        # réglée est convertie (arrondi supérieur) puis l'ancienne clé disparaît,
-        # pour qu'un réglage existant ne soit pas silencieusement perdu.
+        # The closure delay went from hours to days: an already
+        # set value is converted (rounded up) then the old key disappears,
+        # so that an existing setting is not silently lost.
         ancien = conn.execute(
             "SELECT value FROM settings WHERE key='cloture_auto_heures'").fetchone()
         if ancien and str(ancien["value"]).strip().isdigit() and int(ancien["value"]) > 0:
@@ -767,13 +866,13 @@ def init_db():
             conn.execute("UPDATE settings SET value=? WHERE key='cloture_auto_jours' AND value='0'",
                          (str(jours),))
         conn.execute("DELETE FROM settings WHERE key='cloture_auto_heures'")
-        # Un réglage resté à l'ANCIENNE valeur par défaut suit la nouvelle : sinon
-        # un texte soigné n'arriverait jamais chez quelqu'un qui n'a rien
-        # personnalisé. Une valeur modifiée par l'utilisateur n'est pas touchée.
-        # Les six textes sont désormais rangés PAR LANGUE (`accuse_texte_fr`…).
-        # Les anciennes clés monolingues sont retirées, pas recopiées : leur
-        # contenu était un défaut, et le laisser passer pour une personnalisation
-        # figerait une langue que l'administrateur n'a jamais choisie.
+        # A setting left at the OLD default value follows the new one: otherwise
+        # a careful text would never reach someone who has customised
+        # nothing. A value modified by the user is not touched.
+        # The six texts are now stored BY LANGUAGE (`accuse_texte_fr`...).
+        # The old monolingual keys are removed, not copied over: their
+        # content was a default, and letting it pass for a customisation
+        # would freeze a language the administrator never chose.
         conn.execute("""DELETE FROM settings WHERE key IN (
             'accuse_texte', 'cloture_texte', 'mail_texte_reponse',
             'mail_texte_cloture', 'mail_texte_resume', 'mail_signature')""")
@@ -795,10 +894,10 @@ def init_db():
                 )
             conn.execute("DROP TABLE IF EXISTS messages_v1")
             conn.execute("DROP TABLE threads_v1")
-        # Langue choisie par chaque utilisateur. Cette table existe parce qu'un
-        # mail est écrit depuis le navigateur de celui qui répond : sans
-        # préférence enregistrée, le serveur ne peut pas savoir dans quelle
-        # langue écrire au destinataire.
+        # Language chosen by each user. This table exists because a
+        # mail is written from the browser of the person answering: without
+        # a recorded preference, the server cannot know in which
+        # language to write to the recipient.
         conn.execute("""CREATE TABLE IF NOT EXISTS preferences (
             user       TEXT PRIMARY KEY,
             langue     TEXT NOT NULL,
@@ -813,31 +912,31 @@ def booleen(v):
 
 
 def _liste(valeur):
-    """Liste ou CSV -> ensemble. Un tableau JSON et une chaîne « a,b » sont
-    acceptés indifféremment : l'API reste simple pour n8n comme pour curl."""
+    """List or CSV -> set. A JSON array and an "a,b" string are
+    accepted indifferently: the API stays simple for n8n as for curl."""
     if isinstance(valeur, list):
         return {str(x).strip() for x in valeur if str(x).strip()}
     return {x.strip() for x in str(valeur or "").split(",") if x.strip()}
 
 
 def _csv(valeur):
-    """Liste CSV -> ensemble, ou None quand c'est vide : None signifie « tout ».
-    La distinction vide/absent compte : elle décide d'un accès ou d'un filtre."""
+    """CSV list -> set, or None when it is empty: None means "everything".
+    The empty/absent distinction matters: it decides an access or a filter."""
     v = {x.strip() for x in (valeur or "").split(",") if x.strip()}
     return v or None
 
 
 def jeton_agent(jeton):
-    """Identité portée par un jeton nommé, ou None. L'empreinte est comparée en
-    SQL sur une colonne dédiée : le jeton en clair n'existe nulle part en base."""
+    """Identity carried by a named token, or None. The fingerprint is compared in
+    SQL on a dedicated column: the clear token exists nowhere in the database."""
     empreinte = hashlib.sha256(jeton.encode("utf-8")).hexdigest()
     with tx() as conn:
         row = conn.execute("SELECT * FROM agent_tokens WHERE hash=?", (empreinte,)).fetchone()
         if not row:
             return None
         maintenant = int(time.time())
-        # last_used est écrit au plus une fois par minute : sans cela, chaque
-        # requête HTTP ferait une écriture inutile dans la base.
+        # last_used is written at most once per minute: without that, every
+        # HTTP request would do a useless write in the database.
         if not row["last_used"] or maintenant - row["last_used"] > 60:
             conn.execute("UPDATE agent_tokens SET last_used=? WHERE id=?",
                          (maintenant, row["id"]))
@@ -847,18 +946,21 @@ def jeton_agent(jeton):
 
 
 class EcriturePerdue(Exception):
-    """Le message relu ne correspond pas à ce qui a été écrit : on n'accuse pas
-    réception d'un message qu'on ne saurait pas retrouver."""
+    """The message read back does not match what was written: we do not acknowledge
+    receipt of a message we would not be able to find again."""
 
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "bouee"
+    # False on the machine agents listener: header identity is
+    # refused there, only a token speaks.
+    accepte_entetes = True
 
-    # ---------- outils ---------------------------------------------------
+    # ---------- tools ----------------------------------------------------
     def _json(self, code, payload):
-        # Les messages d'erreur partent en clair vers l'interface : ils sont
-        # traduits ici, en un seul point, plutôt qu'aux quarante-cinq endroits
-        # qui les produisent. La langue est résolue au début de la requête.
+        # The error messages go in clear to the interface: they are
+        # translated here, in a single place, rather than at the forty-five places
+        # that produce them. The language is resolved at the start of the request.
         if isinstance(payload, dict) and isinstance(payload.get("error"), str):
             payload = dict(payload, error=_traduire_erreur(payload["error"],
                                                            getattr(self, "_langue", None)))
@@ -892,14 +994,22 @@ class Handler(BaseHTTPRequestHandler):
                         "agent": True, "bot": True, "groups": set(AGENT_GROUPS),
                         "boxes": nomme["boxes"], "topics": nomme["topics"],
                         "can_close": nomme["can_close"], "token_id": nomme["id"]}
-            # Compatibilité : l'ancien jeton unique de la variable d'environnement.
-            # Il vaut « toutes les boîtes » et ne peut pas gérer d'autres jetons.
+            # Compatibility: the old single token of the environment variable.
+            # It means "all the boxes" and cannot manage other tokens.
             if BOT_TOKEN and secrets.compare_digest(jeton, BOT_TOKEN):
                 name = (self.headers.get("X-Bouee-Actor") or "agent").strip()[:64]
                 return {"user": name, "name": name, "email": "", "agent": True,
                         "bot": True, "groups": set(AGENT_GROUPS),
                         "boxes": None, "topics": None, "can_close": True,
                         "token_id": None}
+        # Header identity is only trusted if the request comes from a proxy
+        # declared. Without this check, any container of the internal network
+        # could claim to be `julien` + `sav` — measured on 2026-11-27, the
+        # Hermes container shares `bouee_agent` with this application.
+        if not self.accepte_entetes:
+            return None
+        if not (DEMO or self._vient_du_proxy()):
+            return None
         user = (self.headers.get(HDR_USER) or "").strip()
         if not user:
             if DEMO:
@@ -917,23 +1027,43 @@ class Handler(BaseHTTPRequestHandler):
             "groups": groups,
         }
 
-    def log_message(self, fmt, *args):
-        """Journalisation des requêtes, filtrée par niveau.
+    def _vient_du_proxy(self):
+        """True if the request comes from an address declared as a proxy."""
+        client = (self.client_address[0] if self.client_address else "").strip()
+        if not client:
+            return False
+        if client in ips_proxy():
+            return True
+        # Recreated proxy: a re-resolution is forced, once only, before refusing.
+        _IPS_PROXY["at"] = 0.0
+        return client in ips_proxy()
 
-        En `normal`, les lectures sont tues : le front interroge deux fois
-        toutes les 4 s par onglet ouvert. Restent les écritures (POST, PATCH,
-        DELETE) et les réponses d'erreur — précisément ce qu'on veut voir.
+    def _sav_humain(self, ident):
+        """Human support team: neither a plain user, nor a machine token holder.
+
+        Distinction that was missing: a token carries `agent` AND `bot`, so the guard
+        "are you support team?" opened the configuration, the announcements and the
+        labels to it — measured on 2026-11-27 (21 weak guards against 5 strict).
+        """
+        return bool(ident and ident.get("agent") and not ident.get("bot"))
+
+    def log_message(self, fmt, *args):
+        """Request logging, filtered by level.
+
+        In `normal`, reads are silenced: the front polls twice
+        every 4 s per open tab. What remains are the writes (POST, PATCH,
+        DELETE) and the error responses — precisely what we want to see.
         """
         seuil = _SEUIL[NIVEAU_LOG]
         if seuil == 0:
             return
-        # `log_request` passe ('"GET /x HTTP/1.1"', 404, '-') : le code est le
-        # premier entier des arguments, pas le premier argument (qui est la
-        # ligne de requête). Chercher naïvement dans args[0] rendait les 4xx
-        # muets — mesuré le 2026-11-27.
-        # `log_request` appelle `log_message` avec le code déjà converti en
-        # CHAÎNE ('404'), et la ligne de requête en premier argument. Il faut
-        # donc tenter la conversion de chaque argument.
+        # `log_request` passes ('"GET /x HTTP/1.1"', 404, '-'): the code is the
+        # first integer of the arguments, not the first argument (which is the
+        # request line). Searching naively in args[0] made the 4xx
+        # silent — measured on 2026-11-27.
+        # `log_request` calls `log_message` with the code already converted to
+        # STRING ('404'), and the request line as first argument. One must
+        # therefore attempt the conversion of every argument.
         code = 0
         for argument in args:
             try:
@@ -958,8 +1088,8 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _boites_lues(self, ident):
-        """Boîtes que cette identité peut lire : toutes pour un agent dont les
-        groupes couvrent, ses propres conversations sinon."""
+        """Boxes that this identity may read: all of them for an agent whose
+        groups cover them, its own conversations otherwise."""
         if not ident["agent"]:
             return set(BOX_BY_ID)
         restreintes = ident.get("boxes")
@@ -970,7 +1100,9 @@ class Handler(BaseHTTPRequestHandler):
     def _peut_lire(self, ident, conv):
         if conv is None:
             return False
-        if conv["owner"] == ident["user"]:
+        # A token holder is named after the token: the equality of `owner`
+        # made them read the conversations of a namesake, outside their boxes.
+        if not ident.get("bot") and conv["owner"] == ident["user"]:
             return True
         return ident["agent"] and conv["box"] in self._boites_lues(ident)
 
@@ -984,8 +1116,8 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(u.query)
 
         if path == "/health":
-            # Un conteneur qui tourne avec une base illisible n'est pas en
-            # santé : on interroge la base, pas seulement le processus.
+            # A container running with an unreadable database is not in
+            # health: the database is queried, not only the process.
             try:
                 with tx() as conn:
                     conn.execute("SELECT 1 FROM conversations LIMIT 1").fetchall()
@@ -1001,13 +1133,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.serve_static("config.html")
         if path == "/messages":
             return self.serve_static("messages.html")
-        # Le moteur de traduction est un fichier statique ordinaire ; sans cette
-        # route il tombait en 404 et les pages restaient en français.
+        # The translation engine is an ordinary static file; without this
+        # route it fell into a 404 and the pages stayed in French.
         if path == "/i18n.js":
             return self.serve_static("i18n.js")
-        # Vues destinées à être intégrées dans un autre tableau de bord (iframe).
-        # Elles ne contiennent aucune logique propre au dashboard : tout vient de
-        # /api/notifs, donc elles fonctionnent à l'identique partout.
+        # Shared page helpers: one copy instead of three.
+        if path == "/ui.js":
+            return self.serve_static("ui.js")
+        # Views meant to be embedded in another dashboard (iframe).
+        # They contain no logic of their own for the dashboard: everything comes from
+        # /api/notifs, so they work identically everywhere.
         if path == "/embed/banner":
             return self.serve_static("embed-banner.html")
         if path == "/embed/bell":
@@ -1019,9 +1154,9 @@ class Handler(BaseHTTPRequestHandler):
 
         parts = [unquote(p) for p in path.split("/") if p]
 
-        # Dictionnaire de langue, servi tel quel. Il vit sous `static/i18n/`,
-        # donc il suit la page dans le même volume — pas de route dédiée à
-        # maintenir, et un cache navigateur qui fonctionne.
+        # Language dictionary, served as is. It lives under `static/i18n/`,
+        # so it follows the page in the same volume — no dedicated route to
+        # maintain, and a browser cache that works.
         if len(parts) == 2 and parts[0] == "i18n" and parts[1].endswith(".json"):
             langue = langue_demandee(parts[1][:-5])
             if not langue:
@@ -1036,16 +1171,16 @@ class Handler(BaseHTTPRequestHandler):
                 "boxes": [{"id": b["id"], "label": b["label"]} for b in BOXES],
                 "topics": etiquettes,
                 "titre": TITRE,
-                # La langue et la liste : le sélecteur n'apparaît que si l'instance
-                # en propose plusieurs. Une préférence enregistrée l'emporte sur
-                # l'en-tête du navigateur, qui ne sert qu'au premier contact.
+                # The language and the list: the selector only appears if the instance
+                # offers several. A recorded preference wins over
+                # the browser header, which only serves for the first contact.
                 "langue": self.langue(ident),
                 "langues": list(LANGUES),
                 "lu": sorted(self._boites_lues(ident)),
             })
 
         if parts == ["api", "config"]:
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.get_config()
 
@@ -1059,7 +1194,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.rechercher(ident, query)
 
         if parts == ["api", "owners"]:
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.list_owners()
 
@@ -1079,9 +1214,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[:2] == ["api", "conversations"] and parts[3] == "messages":
             return self.get_messages(ident, parts[2], query)
 
-        # Export des étiquettes : GET, et non POST — c'est un téléchargement.
-        # Le fichier produit est directement réimportable, il sert de modèle de
-        # format à qui veut écrire le sien à la main.
+        # Label export: GET, and not POST — it is a download.
+        # The produced file is directly re-importable, it serves as a format
+        # model for whoever wants to write their own by hand.
         if parts == ["api", "topics", "exporter"]:
             if not ident["agent"]:
                 return self._json(403, {"error": "réservé au S.A.V."})
@@ -1109,27 +1244,30 @@ class Handler(BaseHTTPRequestHandler):
         self._langue = self.langue(ident)
         parts = [unquote(p) for p in path.split("/") if p]
 
-        # Préférence de langue : chacun la sienne, à tout moment. Ce n'est pas un
-        # réglage d'instance — d'où une route distincte de /api/config, ouverte à
-        # tout utilisateur authentifié.
+        # Language preference: everyone their own, at any time. It is not an
+        # instance setting — hence a route distinct from /api/config, open to
+        # every authenticated user.
         if parts == ["api", "preferences"]:
             return self.post_preferences(ident)
         if parts == ["api", "config"]:
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.post_config(ident)
         if parts == ["api", "config", "cloture"]:
+            # A token carrying `can_close` has this right: it is post_cloture()
+            # that requires it, with the scope of its boxes. Refusing it here would make
+            # `can_close` without effect on that token.
             if not ident["agent"]:
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.post_cloture(ident)
         if parts == ["api", "annonces"]:
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.post_annonce(ident)
         if len(parts) == 4 and parts[:2] == ["api", "annonces"] and parts[3] == "vue":
             return self.marquer_annonce_vue(ident, parts[2])
         if len(parts) == 4 and parts[:2] == ["api", "annonces"] and parts[3] == "retirer":
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.retirer_annonce(ident, parts[2])
         if parts == ["api", "agents"]:
@@ -1151,43 +1289,43 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[:2] == ["api", "conversations"] and parts[3] == "close":
             return self.set_status(ident, parts[2], "closed")
 
-        # Étiquettes : paramètre d'usage, réservé au S.A.V. La liste reste
-        # fermée (c'est ce qui la rend comptable et filtrable), mais elle
-        # s'édite désormais ici et non plus dans le YAML du conteneur.
+        # Labels: usage setting, reserved to the support team. The list stays
+        # closed (that is what makes it countable and filterable), but it
+        # is now edited here and no longer in the YAML of the container.
         if parts == ["api", "topics"]:
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.creer_topic()
         if parts == ["api", "topics", "importer"]:
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.importer_topics()
         if len(parts) == 3 and parts[:2] == ["api", "topics"]:
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.renommer_topic(parts[2])
         if len(parts) == 4 and parts[:2] == ["api", "topics"] and parts[3] == "supprimer":
-            if not ident["agent"]:
+            if not self._sav_humain(ident):
                 return self._json(403, {"error": "réservé au S.A.V."})
             return self.supprimer_topic(parts[2])
         return self._json(404, {"error": "not found"})
 
-    # ---------- implémentations -----------------------------------------
+    # ---------- implementations ------------------------------------------
     def langue(self, ident):
-        """Langue de lecture et d'écriture pour cet utilisateur.
+        """Language of reading and writing for this user.
 
-        Ordre : préférence enregistrée, puis `Accept-Language` du navigateur,
-        puis la langue de repli de l'instance. La préférence passe en premier
-        parce qu'elle seule survit au changement de poste — et parce que c'est
-        la seule source exploitable quand on écrit à quelqu'un d'autre.
+        Order: recorded preference, then the `Accept-Language` of the browser,
+        then the fallback language of the instance. The preference comes first
+        because it alone survives a change of workstation — and because it is
+        the only usable source when writing to someone else.
         """
-        # Le cookie est posé à chaque choix de langue. Il évite une lecture
-        # SQLite par requête — le front interroge deux fois toutes les 4 s.
+        # The cookie is set on every language choice. It avoids one SQLite
+        # read per request — the front polls twice every 4 s.
         m = re.search(r"(?:^|;\s*)bouee_langue=([a-z]{2})", self.headers.get("Cookie") or "")
         if m and m.group(1) in LANGUES:
             return m.group(1)
-        # `bot`, pas `agent` : un humain du S.A.V. est marqué `agent` lui aussi,
-        # et il doit pouvoir lire dans sa langue.
+        # `bot`, not `agent`: a human of the support team is marked `agent` too,
+        # and must be able to read in their language.
         if ident and not ident.get("bot"):
             try:
                 with tx() as conn:
@@ -1211,9 +1349,9 @@ class Handler(BaseHTTPRequestHandler):
         if not langue:
             return self._json(400, {"error": "langue non proposée",
                                     "langues": list(LANGUES)})
-        # Seuls les jetons machine sont refusés. Un humain du S.A.V. est marqué
-        # `agent` lui aussi : le distinguer sur `bot`, sinon le personnel ne
-        # pourrait pas choisir sa langue.
+        # Only machine tokens are refused. A human of the support team is marked
+        # `agent` too: distinguish them on `bot`, otherwise the staff could
+        # not choose their language.
         if ident.get("bot"):
             return self._json(403, {"error": "réservé aux utilisateurs"})
         with tx() as conn:
@@ -1232,11 +1370,11 @@ class Handler(BaseHTTPRequestHandler):
                 raw = fh.read()
         except OSError:
             return self._json(404, {"error": "page absente"})
-        # Le dictionnaire de langue passe par ici : le type doit suivre
-        # l'extension, sinon le navigateur reçoit du JSON étiqueté « html ».
-        # Le type suit l'extension. Un `.js` servi en `text/html` est refusé par
-        # le navigateur (« MIME type not executable ») : le script ne s'exécute
-        # pas, window.i18n reste indéfini, et les pages tombent en erreur.
+        # The language dictionary goes through here: the type must follow
+        # the extension, otherwise the browser receives JSON labelled `html`.
+        # The type follows the extension. A `.js` served as `text/html` is refused by
+        # the browser ("MIME type not executable"): the script does not execute,
+        # window.i18n stays undefined, and the pages fail.
         if nom.endswith(".json"):
             type_mime = "application/json"
         elif nom.endswith(".js"):
@@ -1253,18 +1391,18 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def list_conversations(self, ident, query):
-        maintenant = int(time.time())      # borne de visibilité des messages différés
+        maintenant = int(time.time())      # visibility bound for the deferred messages
         box = (query.get("box") or [""])[0]
         filtre = " AND c.box=?" if box in BOX_BY_ID else ""
         args = [box] if filtre else []
-        # Archives : les cas clos, sortis de la liste courante. Sans cette
-        # séparation, les clos consommaient le quota `LIMIT 200` et pouvaient
-        # rendre invisibles des cas encore ouverts — sans aucun message.
+        # Archives: the closed cases, taken out of the current list. Without this
+        # separation, the closed ones consumed the `LIMIT 200` quota and could
+        # make still open cases invisible — without any message.
         archives = str((query.get("archives") or [""])[0]).lower() in ("1", "true", "oui")
         etat = "closed" if archives else "open"
-        # Pagination des archives par curseur composite (updated_at, id) : deux
-        # cas clos à la même seconde ne doivent pas être sautés ni répétés, ce
-        # qu'un curseur sur la seule date provoquerait.
+        # Archive pagination by composite cursor (updated_at, id): two
+        # cases closed in the same second must not be skipped nor repeated, which
+        # a cursor on the date alone would cause.
         curseur = None
         brut = (query.get("before") or [""])[0]
         if archives and ":" in brut:
@@ -1321,7 +1459,7 @@ class Handler(BaseHTTPRequestHandler):
                 if last:
                     apercu = dict(last)
                     if not ident["agent"] and apercu["role"] != "user":
-                        apercu["author"] = SAV_LABEL          # masquage côté serveur
+                        apercu["author"] = SAV_LABEL          # masking on the server side
                     del apercu["role"]
                 sortie.append({
                     "id": r["id"], "box": r["box"], "owner": r["owner"],
@@ -1338,18 +1476,18 @@ class Handler(BaseHTTPRequestHandler):
                                 "conversations": sortie})
 
     def rechercher(self, ident, query):
-        """Recherche plein texte dans les sujets et les messages.
+        """Full-text search in the subjects and the messages.
 
-        Volontairement sans FTS5 : la recherche s'appuie sur le classement
-        SQLite de l'image (`python:3.13-alpine`), qui n'est pas garanti de
-        l'embarquer ; une table virtuelle absente ferait échouer la migration
-        au démarrage. Le filtre est donc fait en Python sur les lignes déjà
-        cloisonnées, ce qui a un second avantage : la comparaison ignore les
-        accents (`unicodedata`), ce que `LIKE` ne sait pas faire.
+        Deliberately without FTS5: the search relies on the SQLite build of
+        the image (`python:3.13-alpine`), which is not guaranteed to
+        embed it; a missing virtual table would make the migration fail
+        at startup. The filter is therefore done in Python on the rows already
+        partitioned, which has a second advantage: the comparison ignores
+        accents (`unicodedata`), which `LIKE` cannot do.
 
-        Limite assumée : tout le contenu visible est chargé. À l'échelle d'un
-        homelab (quelques milliers de messages) c'est immédiat ; au-delà, il
-        faudra une table FTS5 avec détection de disponibilité.
+        Accepted limit: all the visible content is loaded. At the scale of a
+        homelab (a few thousand messages) it is immediate; beyond that, an
+        FTS5 table with availability detection will be needed.
         """
         import unicodedata
 
@@ -1427,9 +1565,9 @@ class Handler(BaseHTTPRequestHandler):
                 WHERE m.role = 'user' AND c.status = 'open' AND c.box IN ({marques})
                 ORDER BY m.created_at
                 """, list(lues)).fetchall()
-        # Les étiquettes d'un jeton restreignent son TRAVAIL, pas sa visibilité :
-        # il voit la boîte, mais ne prend que ce qui le concerne. Les autres
-        # conversations restent dans la file du S.A.V. humain.
+        # The labels of a token restrict its WORK, not its visibility:
+        # it sees the box, but only takes what concerns it. The other
+        # conversations stay in the queue of the human support team.
         vues = ident.get("topics")
         lignes = [dict(r) for r in rows]
         if vues is not None:
@@ -1444,9 +1582,9 @@ class Handler(BaseHTTPRequestHandler):
             conv = self._conv(conn, conv_id)
             if not self._peut_lire(ident, conv):
                 return self._json(403, {"error": "conversation privée"})
-            # `?after=<id>` : le battement de 4 s ne transporte que les messages
-            # arrivés depuis le dernier affiché. Sans cela, un fil de 500
-            # messages était retransféré en entier 900 fois par heure.
+            # `?after=<id>`: the 4 s beat only carries the messages
+            # that arrived since the last displayed one. Without that, a thread of 500
+            # messages was transferred again in full 900 times per hour.
             try:
                 apres = int((query.get("after") or ["0"])[0] or 0)
             except ValueError:
@@ -1464,12 +1602,12 @@ class Handler(BaseHTTPRequestHandler):
         for m in msgs:
             d = dict(m)
             d["auto"] = bool(d["auto"])
-            # `mine` est calculé ici : comparer des noms côté navigateur casse dès
-            # qu'un utilisateur change de nom affiché (mesuré : « Julien » vs
-            # « Julien Rey » et plus aucune bulle à droite).
+            # `mine` is computed here: comparing names on the browser side breaks as
+            # soon as a user changes their display name (measured: `Julien` vs
+            # `Julien Rey` and no bubble on the right any more).
             d["mine"] = d["author"] == moi
-            # Côté utilisateur, tout message qui ne vient pas de lui est signé
-            # « Le S.A.V. » : ni nom, ni pseudo. Le vrai auteur reste en base.
+            # On the user side, every message that does not come from them is signed
+            # as the support team: no name, no nickname. The real author stays in the database.
             if not ident["agent"] and d["role"] != "user":
                 d["author"] = SAV_LABEL
                 d["mine"] = False
@@ -1481,12 +1619,12 @@ class Handler(BaseHTTPRequestHandler):
             "agent": ident["agent"], "messages": sortie,
         })
 
-    # ---------- configuration (S.A.V. seulement) -------------------------
+    # ---------- configuration (support team only) -------------------------
     def _config_payload(self, conn):
         cfg = reglages(conn)
         jours = int(cfg.get("cloture_auto_jours") or 0)
-        # Combien de cas la clôture fermerait à cet instant ? Sans ce chiffre,
-        # la boîte de confirmation demande « continuer ? » sans dire sur quoi.
+        # How many cases would the closure close at this instant? Without this figure,
+        # the confirmation box asks "continue?" without saying what it applies to.
         cloturables = 0
         if jours > 0:
             cloturables = conn.execute(
@@ -1518,9 +1656,9 @@ class Handler(BaseHTTPRequestHandler):
         types = {"accuse_actif": "bool", "mail_actif": "bool",
                  "mail_simulation": "bool", "accuse_delai_s": "nombre",
                  "cloture_auto_jours": "nombre"}
-        # Les étiquettes se règlent ici depuis la v5 : l'écran a besoin de la
-        # liste, et de savoir combien de cas et de messages utilisent chacune
-        # avant de proposer une suppression.
+        # Labels are set here since v5: the screen needs the
+        # list, and to know how many cases and messages use each of them
+        # before offering a deletion.
         cas = dict(conn.execute(
             "SELECT topic, COUNT(*) FROM conversations GROUP BY topic").fetchall())
         messages = dict(conn.execute(
@@ -1529,14 +1667,14 @@ class Handler(BaseHTTPRequestHandler):
             "reglages": [{"cle": k, "valeur": cfg[k], "description": REGLAGES[k][1],
                           "type": types.get(k, "texte")} for k in REGLAGES],
             "stats": stats,
-            # Deux compteurs distincts : les additionner sous le libellé « cas »
-            # affichait 14 pour une étiquette portée par 2 cas et 12 messages
-            # (constaté le 2026-11-27).
-            # Langues proposées et textes par défaut : la page de configuration
-            # en a besoin pour ses onglets et pour les exemples grisés.
+            # Two distinct counters: adding them under the label `cas`
+            # displayed 14 for a label carried by 2 cases and 12 messages
+            # (observed on 2026-11-27).
+            # Offered languages and default texts: the configuration page
+            # needs them for its tabs and for the greyed-out examples.
             "langues": list(LANGUES),
-            # Un défaut par langue : la page pré-remplit chaque onglet avec le
-            # texte de SA langue, pas avec celui de l'administrateur.
+            # One default per language: the page pre-fills each tab with the
+            # text of ITS language, not with the one of the administrator.
             "defauts": {cle: {langue: tr(texte, langue) for langue in LANGUES}
                         for cle, texte in TEXTES_DEFAUT.items()},
             "etiquettes": [dict(t,
@@ -1582,10 +1720,10 @@ class Handler(BaseHTTPRequestHandler):
             if v not in ("resume", "complet"):
                 return self._json(400, {"error": "contenu attendu : resume ou complet"})
             valide["mail_contenu"] = v
-        # Les six textes, une clé par langue. La borne dépend de l'endroit où le
-        # texte s'affiche : 500 dans le fil, 300 dans un mail, 400 pour une
-        # signature. Une valeur vide est légitime : elle signifie « texte
-        # intégré », traduit automatiquement.
+        # The six texts, one key per language. The bound depends on where the
+        # text is displayed: 500 in the thread, 300 in a mail, 400 for a
+        # signature. An empty value is legitimate: it means `built-in
+        # text`, translated automatically.
         bornes = {"accuse_texte": 500, "cloture_texte": 500,
                   "mail_texte_reponse": 300, "mail_texte_cloture": 300,
                   "mail_texte_resume": 300, "mail_signature": 400}
@@ -1612,21 +1750,26 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(200, {"ok": True, **payload})
 
     def post_cloture(self, ident):
-        """Applique la clôture tout de suite : c'est ce qui permet de vérifier le
-        réglage sans attendre 15 minutes ni fabriquer de fausses dates."""
+        """Applies the closure right away: that is what allows checking the
+        setting without waiting 15 minutes nor fabricating false dates.
+
+        Two guards: a token without `can_close` has no such right, and the closure
+        only covers the boxes that the caller may read."""
+        if ident.get("bot") and not ident.get("can_close"):
+            return self._json(403, {"error": "ce jeton n'a pas le droit de clore"})
         with tx() as conn:
             cfg = reglages(conn)
             jours = int(cfg.get("cloture_auto_jours") or 0)
-            n = cloturer_inactives(conn, jours, cfg) if jours else 0
+            n = cloturer_inactives(conn, jours, cfg, self._boites_lues(ident)) if jours else 0
         log("normal", f"clôture manuelle demandée par {ident['user']} : {n} fermée(s) à {jours} j")
         return self._json(200, {"ok": True, "fermees": n, "jours": jours})
 
-    # ---------- annonces et messages du S.A.V. --------------------------
+    # ---------- announcements and support team messages ------------------
     def list_notifs(self, ident):
-        """Tout ce qu'un tableau de bord a besoin de savoir, en un appel :
-        les annonces non vues et les conversations qui attendent une lecture.
-        Les URL sont absolues et pointent vers Bouée, pour qu'un clic depuis
-        une iframe puisse naviguer la fenêtre entière (`target="_top"`)."""
+        """Everything a dashboard needs to know, in one call:
+        the unseen announcements and the conversations waiting for a read.
+        The URLs are absolute and point to Bouée, so that a click from
+        an iframe can navigate the whole window (`target="_top"`)."""
         maintenant = int(time.time())
         with tx() as conn:
             annonces = conn.execute(
@@ -1662,8 +1805,8 @@ class Handler(BaseHTTPRequestHandler):
             libelles = {r["id"]: r["label"]
                         for r in conn.execute("SELECT id, label FROM topics")}
 
-        # Aucune valeur du parc en défaut : le nom public vient de la
-        # configuration, sinon les liens des notifications pointeraient ailleurs.
+        # No fleet value hard-coded: the public name comes from the
+        # configuration, otherwise the notification links would point elsewhere.
         hote = (os.environ.get("BOUEE_HOST_PUBLIC") or os.environ.get("BOUEE_HOST")
                 or "localhost")
         base = f"https://{hote}/"
@@ -1683,21 +1826,21 @@ class Handler(BaseHTTPRequestHandler):
             "annonces": [{"id": a["id"], "title": a["title"], "body": a["body"],
                           "ends_at": a["ends_at"]} for a in annonces],
             "non_lus": messages_non_lus,
-            # Ce que porte le badge de la cloche : les messages ET les annonces
-            # non vues. Sinon une annonce diffusée ne s'annonce par rien.
+            # What the bell badge carries: the messages AND the announcements
+            # not seen. Otherwise a broadcast announcement is signalled by nothing.
             "total": messages_non_lus + len(annonces),
             "conversations": convs,
             "lien": base,
-            # Le tableau de bord d'où l'on vient, s'il est déclaré. Bouée reste
-            # neutre : sans cette variable, aucun bouton de retour n'apparaît.
+            # The dashboard one comes from, if it is declared. Bouée stays
+            # neutral: without this variable, no back button appears.
             "dashboard": os.environ.get("BOUEE_DASHBOARD_URL") or "",
             "titre": TITRE,
         })
 
     def list_annonces(self, ident):
-        """Annonces en cours (démarrées, non expirées, actives), avec l'état « vue »
-        pour CETTE identité. L'auteur n'est renvoyé qu'au S.A.V. : côté utilisateur,
-        l'annonce est signée « Le S.A.V. », comme le reste."""
+        """Current announcements (started, not expired, active), with the "seen" state
+        for THIS identity. The author is returned only to the support team: on the
+        user side, the announcement is signed by the support team, like the rest."""
         maintenant = int(time.time())
         with tx() as conn:
             rows = conn.execute(
@@ -1761,7 +1904,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(200, {"ok": True})
 
     def list_owners(self):
-        """Utilisateurs connus, pour le sélecteur de destinataire."""
+        """Known users, for the recipient selector."""
         with tx() as conn:
             rows = conn.execute(
                 "SELECT owner, MAX(display_name) AS nom, COUNT(*) AS n, MAX(updated_at) AS dernier"
@@ -1771,9 +1914,9 @@ class Handler(BaseHTTPRequestHandler):
             for r in rows]})
 
     def post_agent_message(self, ident):
-        """Le S.A.V. ouvre un sujet chez un utilisateur. L'auteur réel est conservé
-        en base (visible côté administration), masqué en « Le S.A.V. » côté
-        utilisateur. Pas d'accusé : c'est déjà un message du S.A.V."""
+        """The support team opens a subject at a user. The real author is kept
+        in the database (visible on the administration side), masked as the support
+        team on the user side. No acknowledgement: it is already a support message."""
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
@@ -1783,6 +1926,8 @@ class Handler(BaseHTTPRequestHandler):
         box = str(data.get("box") or DEFAULT_BOX).strip()
         if box not in BOX_BY_ID:
             return self._json(400, {"error": "boîte inconnue"})
+        if ident.get("bot") and box not in self._boites_lues(ident):
+            return self._json(403, {"error": "boîte hors de votre périmètre"})
         topic = str(data.get("topic") or DEFAULT_TOPIC).strip()
         if topic not in ids_topics_db():
             return self._json(400, {"error": "étiquette inconnue"})
@@ -1811,18 +1956,18 @@ class Handler(BaseHTTPRequestHandler):
                 "INSERT INTO messages(conv_id, author, role, auto, topic, body, created_at)"
                 " VALUES(?,?,?,?,?,?,?)",
                 (cid, ident["name"] or ident["user"], "sav", 0, topic, corps, now))
-        notifier_mail(cid, cur_msg.lastrowid, "sav", False, corps)
+        notifier_mail_async(cid, cur_msg.lastrowid, "sav", False, corps)
         log("normal", f"sujet ouvert par {ident['user']} pour {owner} : {sujet!r}")
         return self._json(201, {"ok": True, "id": cid})
 
-    # ---------- étiquettes ------------------------------------------------
+    # ---------- labels ---------------------------------------------------
     def importer_topics(self):
-        """Importe des étiquettes depuis un JSON.
+        """Imports labels from a JSON.
 
-        Formats acceptés : une liste de libellés, ou une liste d'objets
-        `{"id": ..., "label": ...}`, ou un objet `{"etiquettes": [...]}`.
-        Les étiquettes déjà présentes sont **ignorées**, jamais renommées :
-        importer un fichier ne doit pas modifier ce qui existe.
+        Accepted formats: a list of labels, or a list of objects
+        `{"id": ..., "label": ...}`, or an object `{"etiquettes": [...]}`.
+        The labels already present are **ignored**, never renamed:
+        importing a file must not modify what exists.
         """
         data = self._corps()
         if data is None:
@@ -1908,8 +2053,8 @@ class Handler(BaseHTTPRequestHandler):
         with tx() as conn:
             if not conn.execute("SELECT 1 FROM topics WHERE id=?", (ident_topic,)).fetchone():
                 return self._json(404, {"error": "étiquette inconnue"})
-            # L'identifiant ne bouge pas : les conversations déjà étiquetées
-            # suivent le renommage, aucune réaffectation n'est nécessaire.
+            # The identifier does not move: the conversations already labelled
+            # follow the renaming, no reassignment is necessary.
             conn.execute("UPDATE topics SET label=? WHERE id=?", (label, ident_topic))
         return self._json(200, {"id": ident_topic, "label": label})
 
@@ -1924,8 +2069,8 @@ class Handler(BaseHTTPRequestHandler):
                 " + (SELECT COUNT(*) FROM messages WHERE topic=?)",
                 (ident_topic, ident_topic)).fetchone()[0]
             if usages:
-                # Refus plutôt que réaffectation silencieuse : l'historique ne
-                # doit pas changer d'étiquette dans le dos du S.A.V.
+                # Refusal rather than silent reassignment: the history must
+                # not change label behind the back of the support team.
                 return self._json(409, {"error": f"étiquette utilisée par {usages} élément(s)",
                                         "utilisations": usages})
             conn.execute("DELETE FROM topics WHERE id=?", (ident_topic,))
@@ -1940,6 +2085,8 @@ class Handler(BaseHTTPRequestHandler):
         box = str(data.get("box") or DEFAULT_BOX).strip()
         if box not in BOX_BY_ID:
             return self._json(400, {"error": "boîte inconnue"})
+        if ident.get("bot") and box not in self._boites_lues(ident):
+            return self._json(403, {"error": "boîte hors de votre périmètre"})
         topic = str(data.get("topic") or DEFAULT_TOPIC).strip()
         if topic not in ids_topics_db():
             return self._json(400, {"error": "étiquette inconnue"})
@@ -1970,27 +2117,27 @@ class Handler(BaseHTTPRequestHandler):
                     (conv_id, ident["name"] or ident["user"], role, topic, body, now),
                 ).lastrowid
 
-                # Vérification demandée : le message doit se relire tel qu'il a été
-                # écrit. C'est la seule preuve interne qui vaille — la notification
-                # ntfy part d'un autre processus et ne dit rien de l'enregistrement.
+                # Verification required: the message must read back as it was
+                # written. It is the only internal proof that counts — the ntfy
+                # notification comes from another process and says nothing about the record.
                 relu = conn.execute("SELECT body FROM messages WHERE id=?", (msg_id,)).fetchone()
                 if relu is None or relu["body"] != body:
                     raise EcriturePerdue(f"message {msg_id} illisible après écriture")
 
-                # Accusé : uniquement à l'ouverture du cas, jamais ensuite, et
-                # seulement pour un message d'utilisateur. Il porte `auto=1` pour
-                # que les compteurs « sans réponse » ne le prennent pas pour une
-                # réponse du S.A.V.
+                # Acknowledgement: only at the opening of the case, never afterwards, and
+                # only for a user message. It carries `auto=1` so
+                # that the `sans réponse` counters do not take it for an
+                # answer from the support team.
                 if role == "user" and booleen(cfg.get("accuse_actif", "1")):
-                    # L'accusé est lu par celui qui vient d'écrire : c'est sa
-                    # langue, pas celle de l'administrateur.
+                    # The acknowledgement is read by the person who has just written: it is their
+                    # language, not the one of the administrator.
                     texte_accuse = texte_reglage(cfg, "accuse_texte",
                                                  langue_de_user(conn, ident["user"]))
                     if texte_accuse:
-                        # L'accusé est écrit tout de suite (donc la vérification
-                        # d'écriture le couvre), mais daté de quelques secondes plus
-                        # tard : les lectures filtrent sur created_at, si bien que
-                        # l'utilisateur voit son message, puis l'accusé arriver.
+                        # The acknowledgement is written right away (so the write
+                        # verification covers it), but dated a few seconds
+                        # later: reads filter on created_at, so that
+                        # the user sees their message, then the acknowledgement arrives.
                         try:
                             delai = max(0, min(300, int(cfg.get("accuse_delai_s") or 0)))
                         except (TypeError, ValueError):
@@ -2002,7 +2149,7 @@ class Handler(BaseHTTPRequestHandler):
                         )
                         accuse = True
         except (sqlite3.Error, EcriturePerdue) as e:
-            # On préfère un refus honnête à un accusé sur un message perdu.
+            # An honest refusal is preferred to an acknowledgement on a lost message.
             log("normal", f"ouverture de cas refusée : {type(e).__name__}: {e}")
             return self._json(503, {"error": "Service momentanément indisponible, "
                                              "réessayez dans un instant."})
@@ -2035,17 +2182,32 @@ class Handler(BaseHTTPRequestHandler):
             if conv["status"] == "closed" and not ident["agent"]:
                 return self._json(409, {"error": "conversation fermée"})
             topic = topic or conv["topic"] or DEFAULT_TOPIC
+            auteur = ident["name"] or ident["user"]
+            # Double send: the field accepts the Enter key, and
+            # `requestSubmit()` triggers the form even when the button is
+            # disabled. Three quick presses produced three identical
+            # messages, therefore three mails (observed on 2026-11-27). The browser
+            # lock is not enough — a cached page does not have it. Same text,
+            # same author, same conversation, three seconds apart: it is the
+            # same gesture, the message already written is returned.
+            deja = conn.execute(
+                "SELECT id FROM messages WHERE conv_id=? AND author=? AND role=?"
+                " AND body=? AND created_at>=? ORDER BY id DESC LIMIT 1",
+                (conv_id, auteur, role, body, now - 3)).fetchone()
+            if deja:
+                return self._json(200, {"ok": True, "id": deja["id"], "role": role,
+                                        "doublon": True})
             cur = conn.execute(
                 "INSERT INTO messages(conv_id, author, role, topic, body, created_at)"
                 " VALUES(?,?,?,?,?,?)",
-                (conv_id, ident["name"] or ident["user"], role, topic, body, now),
+                (conv_id, auteur, role, topic, body, now),
             )
             conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, conv_id))
             new_id = cur.lastrowid
-        notifier_mail(conv_id, new_id, role, False, body)
+        notifier_mail_async(conv_id, new_id, role, False, body)
         return self._json(200, {"ok": True, "id": new_id, "role": role})
 
-    # ---------- jetons d'agent ---------------------------------------------
+    # ---------- agent tokens -----------------------------------------------
     def list_agents(self):
         with tx() as conn:
             rows = conn.execute(
@@ -2060,8 +2222,8 @@ class Handler(BaseHTTPRequestHandler):
         } for r in rows]})
 
     def creer_agent(self, ident):
-        """Crée un jeton. Il est renvoyé EN CLAIR une seule fois : seule son
-        empreinte SHA-256 est conservée, donc il ne peut pas être réaffiché."""
+        """Creates a token. It is returned IN CLEAR only once: only its
+        SHA-256 fingerprint is kept, so it cannot be displayed again."""
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
@@ -2069,6 +2231,10 @@ class Handler(BaseHTTPRequestHandler):
         if not re.match(r"^[A-Za-z0-9._-]{1,40}$", nom):
             return self._json(400, {"error": "nom invalide (lettres, chiffres, . _ -)"})
         boxes = _liste(data.get("boxes"))
+        if not boxes:
+            # `_csv("")` returns None, and `_boites_lues` reads None as "all the
+            # boxes". An empty list therefore opened everything while displaying `[]`.
+            return self._json(400, {"error": "au moins une boîte est requise"})
         inconnues = boxes - set(BOX_BY_ID)
         if inconnues:
             return self._json(400, {"error": "boîte inconnue : " + ", ".join(sorted(inconnues))})
@@ -2107,10 +2273,10 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(200, {"ok": True, "revoked": ligne["name"]})
 
     def set_status(self, ident, conv_id, status):
-        """Clôture une issue. La réouverture n'existe pas : une issue close est
-        définitive, l'utilisateur ouvre un nouveau sujet s'il revient. Un message
-        automatique lui dit que l'issue est close, pour qu'il ne le découvre pas
-        en ne pouvant plus écrire."""
+        """Closes a case. Reopening does not exist: a closed case is
+        final, the user opens a new subject if they come back. An automatic
+        message tells them the case is closed, so that they do not discover it
+        by no longer being able to write."""
         if not str(conv_id).isdigit():
             return self._json(404, {"error": "not found"})
         if status != "closed":
@@ -2140,15 +2306,25 @@ class Handler(BaseHTTPRequestHandler):
                     " VALUES(?,?,?,?,?,?,?)", (conv_id, "", "sav", 1, "", texte, now))
                 id_cloture = cur_cloture.lastrowid
         if id_cloture:
-            notifier_mail(conv_id, id_cloture, "sav", True, texte, evenement="cloture")
+            notifier_mail_async(conv_id, id_cloture, "sav", True, texte, evenement="cloture")
         return self._json(200, {"ok": True, "status": "closed", "message": bool(texte)})
 
 
-def amorcer_demo():
-    """Jeu d'exemple pour le mode démonstration — sur une base VIDE uniquement.
+class HandlerAgent(Handler):
+    """Machine agents listener: no identity header is trusted there.
 
-    Deux conversations et une annonce, pour que l'interface ait quelque chose à
-    montrer dès l'ouverture. Ne s'exécute jamais si la base contient déjà un cas.
+    The `bouee_agent` network is shared with other containers, including an autonomous
+    agent. On this port, only the possession of a token identifies.
+    """
+
+    accepte_entetes = False
+
+
+def amorcer_demo():
+    """Sample data for the demonstration mode — on an EMPTY database only.
+
+    Two conversations and one announcement, so that the interface has something to
+    show from the opening. Never runs if the database already contains a case.
     """
     with tx() as conn:
         if conn.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]:
@@ -2180,6 +2356,10 @@ def amorcer_demo():
              now, now, now + 3 * 86400, 1))
 
 
+def servir(port, handler):
+    ThreadingHTTPServer(("0.0.0.0", port), handler).serve_forever()
+
+
 if __name__ == "__main__":
     init_db()
     if DEMO:
@@ -2187,4 +2367,9 @@ if __name__ == "__main__":
         log("normal", f"*** MODE DÉMONSTRATION : accès sans authentification, titre « {TITRE} » ***")
     threading.Thread(target=boucle_cloture, daemon=True).start()
     port = int(os.environ.get("PORT", "8000"))
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    log("normal", f"en-têtes d'identité crus depuis {PROXYS_DE_CONFIANCE!r}"
+                  f" — {len(ips_proxy())} adresse(s) résolue(s)")
+    if PORT_AGENT and PORT_AGENT != port:
+        threading.Thread(target=servir, args=(PORT_AGENT, HandlerAgent), daemon=True).start()
+        log("normal", f"écoute agents sur :{PORT_AGENT} — jeton obligatoire, en-têtes ignorés")
+    servir(port, Handler)

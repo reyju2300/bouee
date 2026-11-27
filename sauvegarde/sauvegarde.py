@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Sauvegarde de Bouée — outil lancé par `docker compose run --rm sauvegarde`.
+"""Bouée backup tool — run with `docker compose run --rm sauvegarde`.
 
-Pourquoi un conteneur plutôt qu'un script sur l'hôte :
-  - tout est déclaré dans le compose (image, montages, ressources), donc il n'y
-    a ni `age` à installer sur le NAS ni Python à maintenir ;
-  - le service est sous `profiles:`, il ne démarre donc jamais avec le `up` ;
-  - il n'a AUCUN accès réseau et le volume de Bouée est monté en lecture seule.
+Why a container rather than a host script:
+  - everything is declared in the compose file (image, mounts, resources), so
+    there is no `age` to install on the NAS and no Python to maintain;
+  - the service sits under `profiles:`, so it never starts with a `up`;
+  - it has NO network access at all, and Bouée's volume is mounted read-only.
 
-Pourquoi il ne s'agit pas d'arrêter Bouée : l'API `sqlite3.backup()` produit un
-instantané cohérent même pendant les écritures. Arrêter le service ne protégerait
-de rien et couperait le S.A.V. quelques secondes.
+Why Bouée is not stopped: the `sqlite3.backup()` API produces a consistent
+snapshot even while writes are happening. Stopping the service would protect
+nothing and cut the support line for a few seconds.
 
-Entrées (montages) :
-  /data/bouee.db      la base, en LECTURE SEULE      (obligatoire)
-  /cle.pub            la clé publique age (une ligne) (obligatoire)
-  /sortie             le dossier de réception          (obligatoire)
+Inputs (mounts):
+  /data/bouee.db      the database, READ ONLY        (mandatory)
+  /cle.pub            the age public key (one line)  (mandatory)
+  /sortie             the destination folder         (mandatory)
 
-Sortie : /sortie/bouee-<date>.db.age, puis rotation.
+Output: /sortie/bouee-<date>.db.age, then rotation.
 """
 import os
 import shutil
@@ -40,30 +40,30 @@ def log(msg):
 
 def main():
     if not SOURCE.exists():
-        log(f"ERREUR : base introuvable ({SOURCE})")
+        log(f"ERROR: database not found ({SOURCE})")
         return 1
     if not CLE_PUB.exists():
-        log(f"ERREUR : clé publique introuvable ({CLE_PUB})")
+        log(f"ERROR: public key not found ({CLE_PUB})")
         return 1
     pub = CLE_PUB.read_text(encoding="utf-8").strip().split()[0].lower()
     if not pub.startswith("age1") or len(pub) != 62:
-        log(f"ERREUR : clé publique invalide ({len(pub)} caractères, 62 attendus)")
+        log(f"ERROR: invalid public key ({len(pub)} characters, 62 expected)")
         return 1
 
     SORTIE.mkdir(parents=True, exist_ok=True)
     travail = Path(tempfile.mkdtemp(prefix="bouee-sauvegarde-"))
     try:
-        # La base est en WAL : ouvrir un WAL en lecture seule échoue
-        # (« attempt to write a readonly database »). On copie les trois
-        # fichiers puis on interroge la copie — même méthode que l'exporteur.
-        log("Copie de la base…")
+        # The database runs in WAL: opening a WAL read-only fails
+        # ("attempt to write a readonly database"). The three files are copied,
+        # then the copy is queried — same method as the exporter.
+        log("Copying the database…")
         for suffixe in ("", "-wal", "-shm"):
             f = Path(str(SOURCE) + suffixe)
             if f.exists():
                 shutil.copy2(f, travail / (SOURCE.name + suffixe))
         copie = travail / SOURCE.name
 
-        # Instantané cohérent, même si l'application écrit.
+        # Consistent snapshot, even while the application writes.
         instantane = travail / "instantane.db"
         src = sqlite3.connect(str(copie))
         dst = sqlite3.connect(str(instantane))
@@ -71,8 +71,8 @@ def main():
         dst.close()
         src.close()
 
-        # Vérification AVANT de chiffrer : une archive dont on ne sait rien
-        # n'est pas une sauvegarde.
+        # Check BEFORE encrypting: an archive you know nothing about is not a
+        # backup.
         con = sqlite3.connect(str(instantane))
         etat = con.execute("PRAGMA integrity_check").fetchone()[0]
         version = con.execute("PRAGMA user_version").fetchone()[0]
@@ -83,34 +83,41 @@ def main():
         messages = con.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
         con.close()
         if etat != "ok":
-            log(f"ERREUR : intégrité KO ({etat})")
+            log(f"ERROR: integrity failed ({etat})")
             return 1
-        log(f"  integrite ok · schema v{version} · {fils} conversation(s) · {messages} message(s)")
+        log(f"  integrity ok · schema v{version} · {fils} conversation(s) · {messages} message(s)")
 
-        # Chiffrement.
+        # Encryption.
         nom = "bouee-" + time.strftime("%Y-%m-%d_%H%M%S") + ".db.age"
         archive = SORTIE / nom
-        log("Chiffrement…")
+        log("Encrypting…")
         r = subprocess.run([AGE, "-r", pub, "-o", str(archive), str(instantane)],
                            capture_output=True, text=True)
         if r.returncode != 0:
-            log(f"ERREUR : chiffrement impossible — {r.stderr.strip()}")
+            log(f"ERROR: encryption failed — {r.stderr.strip()}")
             return 1
-        log(f"Archive : {nom} ({archive.stat().st_size // 1024} Ko)")
+        log(f"Archive: {nom} ({archive.stat().st_size // 1024} KiB)")
+        # The NAS share applies an ACL that puts files back to 0777 despite the
+        # umask: a manual chmod would be undone on the next run. The mode is set
+        # here, at creation time.
+        try:
+            archive.chmod(0o644)
+        except OSError as e:   # an exotic ACL must not make the backup fail
+            log(f"  (archive mode left unchanged: {e})")
         hote = os.environ.get("BOUEE_SORTIE_HOTE", "").rstrip("/")
-        log(f"  → {hote}/{nom}" if hote else f"  → {archive} (vu du conteneur)")
+        log(f"  → {hote}/{nom}" if hote else f"  → {archive} (as seen from the container)")
 
-        # Rotation : on ne garde que les N plus récentes.
+        # Rotation: only the N most recent are kept.
         if GARDER > 0:
             archives = sorted(SORTIE.glob("bouee-*.db.age"),
                               key=lambda p: p.stat().st_mtime, reverse=True)
             for vieille in archives[GARDER:]:
-                log(f"Rotation : suppression de {vieille.name}")
+                log(f"Rotation: removing {vieille.name}")
                 vieille.unlink()
     finally:
         shutil.rmtree(travail, ignore_errors=True)
 
-    log("Terminé.")
+    log("Done.")
     return 0
 
 

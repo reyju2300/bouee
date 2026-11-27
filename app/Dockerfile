@@ -1,7 +1,15 @@
-# Bouée — un fil privé par utilisateur avec le S.A.V.
-# Image minimale : Python + sqlite3 sont dans la bibliothèque standard,
-# aucune dépendance à installer, donc aucune étape de build fragile.
+# Bouée — one private thread per user with the support team.
+#
+# Minimal image: Python and sqlite3 are in the standard library, so there is
+# nothing to install and no fragile build step.
 FROM python:3.13-alpine
+
+# The base image's packages do not move while its digest stays the same:
+# measured on 2026-11-27, `docker compose build --pull` left OpenSSL at 3.5.9-r0
+# although the 3.5.9-r1 fix was already published. Packages are therefore
+# upgraded explicitly. Accepted trade-off: two builds of the same commit may
+# differ, since they take whatever packages are current.
+RUN apk upgrade --no-cache
 
 RUN adduser -D -u 10001 bouee
 

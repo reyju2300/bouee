@@ -1,13 +1,20 @@
-# bouee-exporter — lit la base de Bouée et publie des métriques Prometheus.
+# bouee-exporter — reads Bouée's database and publishes Prometheus metrics.
 #
-# Image séparée de l'application, exprès : l'exporteur n'a pas besoin du code de
-# Bouée, et l'application n'a pas besoin de savoir qu'un exporteur existe. Aucune
-# dépendance hors bibliothèque standard.
+# A separate image, on purpose: the exporter does not need Bouée's code, and the
+# application does not need to know that an exporter exists. No dependency
+# outside the standard library.
 FROM python:3.13-alpine
 
-# uid distinct de celui de l'application (10001) : l'exporteur n'écrit rien,
-# il ne doit pas pouvoir écrire dans data/. Le montage est de toute façon en
-# lecture seule — c'est une seconde barrière, pas la seule.
+# The base image's packages do not move while its digest stays the same:
+# measured on 2026-11-27, `docker compose build --pull` left OpenSSL at 3.5.9-r0
+# although the 3.5.9-r1 fix was already published. Packages are therefore
+# upgraded explicitly. Accepted trade-off: two builds of the same commit may
+# differ, since they take whatever packages are current.
+RUN apk upgrade --no-cache
+
+# uid distinct from the application's (10001): the exporter writes nothing, so
+# it must not be able to write into data/. The mount is read-only anyway — this
+# is a second barrier, not the only one.
 RUN adduser -D -u 10002 exporter
 
 WORKDIR /app

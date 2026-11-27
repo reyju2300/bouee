@@ -45,6 +45,7 @@
   .refus{padding:2rem;text-align:center;color:var(--muted)}
 </style>
 <script src="/i18n.js"></script>
+<script src="/ui.js"></script>
 </head>
 <body>
 <header>
@@ -67,19 +68,6 @@
 const $ = (s) => document.querySelector(s);
 let boites = {}, etiquettes = {}, owners = [];
 
-async function api(path, opts) {
-  const r = await fetch(path, Object.assign({headers: {'Content-Type': 'application/json'}}, opts));
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || ('erreur ' + r.status)), {status: r.status});
-  return j;
-}
-const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls;
-                                if (txt !== undefined) e.textContent = txt; return e; };
-
-function dire(zone, txt, ok = true) {
-  zone.textContent = txt;
-  zone.className = 'message ' + (ok ? 'ok' : 'err');
-}
 
 function select(id, valeurs, labels) {
   const s = document.createElement('select'); s.id = id;
@@ -92,7 +80,7 @@ function select(id, valeurs, labels) {
 function dessiner(me) {
   const zone = $('#zone'); zone.textContent = '';
 
-  // ---------- 1. écrire à un utilisateur
+  // ---------- 1. write to a user
   const s1 = el('section');
   s1.append(el('h2', '', 'Écrire à un utilisateur'));
   s1.append(el('p', 'aide', "Ouvre un nouveau sujet chez cette personne. Elle le voit dans sa liste, "
@@ -141,7 +129,7 @@ function dessiner(me) {
     btnEnv.disabled = false;
   };
 
-  // ---------- 2. publier une annonce
+  // ---------- 2. publish an announcement
   const s2 = el('section');
   s2.append(el('h2', '', 'Publier une annonce'));
   s2.append(el('p', 'aide', "S'affiche en haut de l'écran de tous les utilisateurs, jusqu'à sa date "
@@ -174,7 +162,7 @@ function dessiner(me) {
     btnPub.disabled = false;
   };
 
-  // ---------- 3. annonces en cours
+  // ---------- 3. current announcements
   const s3 = el('section');
   s3.id = 'sectionAnnonces';
   s3.append(el('h2', '', 'Annonces en cours'));

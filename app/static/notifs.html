@@ -38,6 +38,7 @@
   .vide{color:var(--muted);font-size:.88rem;padding:1.2rem 0}
 </style>
 <script src="/i18n.js"></script>
+<script src="/ui.js"></script>
 </head>
 <body>
 <header>
@@ -72,8 +73,8 @@ async function charger() {
   }
   zone.textContent = '';
 
-  // Le retour vers le tableau de bord n'apparaît que si l'installation en
-  // déclare un : Bouée reste utilisable seule.
+  // The return to the dashboard only appears if the installation
+  // declares one: Bouée remains usable on its own.
   if (d.titre) {
     document.title = d.titre + ' — messages à lire';
     const m = document.getElementById('marqueTitre'); if (m) m.textContent = d.titre;
@@ -121,17 +122,10 @@ async function charger() {
   }
 }
 
-function el(tag, cls, txt) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (txt !== undefined) e.textContent = txt;
-  return e;
-}
-
-// Clic sur « Bouée » : la messagerie s'ouvre dans un nouvel onglet, et
-// celui-ci revient d'où il vient — sinon on reste devant la page des
-// notifications alors qu'on vient de demander la messagerie. Sans tableau de
-// bord déclaré, le lien reste un lien simple.
+// Click on "Bouée": the messenger opens in a new tab, and
+// that one goes back where it came from — otherwise you stay on the
+// notifications page after having just asked for the messenger. Without a
+// declared dashboard, the link stays a plain link.
 let retourPose = false;
 function poserRetour(dashboard) {
   if (retourPose) return;

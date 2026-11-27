@@ -1,108 +1,148 @@
 # Bouée
 
-Un fil de support privé entre les habitants d'un foyer et la personne qui s'en occupe.
-Chaque utilisateur ouvre ses sujets, le S.A.V. les voit tous, personne ne voit le fil d'un
-autre. Fait maison, sans dépendance, dans un seul conteneur.
+**English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md)
 
-- **Un fil par sujet, jamais partagé.** Le cloisonnement est une clause SQL, pas une règle
-  d'interface.
-- **L'identité vient du proxy d'authentification** (Authelia, authentik, oauth2-proxy,
-  Keycloak…). Bouée ne gère ni mot de passe, ni session, ni compte.
-- **Aucune dépendance** : bibliothèque standard Python seule. Pas de `pip`, pas de `npm`,
-  une image de 60 Mo.
-- **La base est un fichier SQLite**, créé et migré automatiquement au premier lancement.
-- **Des vues embarquables** (`/embed/banner`, `/embed/bell`, `/notifs`) pour afficher les
-  annonces et les messages en attente dans n'importe quel tableau de bord.
-- **Un exporteur Prometheus optionnel** pour la supervision.
+A **private** support thread between people and the team helping them.
+Everyone opens their own cases, the team sees them all, nobody sees anyone else's thread.
 
-## Démarrage rapide
+**One container. Zero dependencies. 26 MB of memory.**
+
+Built for small organisations that would rather not install a call-centre suite to answer fifty
+people: an association, a small business, a collective, a housing cooperative, a shared homelab
+with family and friends.
+
+**English** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md)
+
+---
+
+## The problem it avoids
+
+Established ticketing tools — osTicket, Zammad, FreeScout, GLPI — are designed for call centres.
+Two people answering fifty members end up maintaining a web server, a database server, often
+several containers, gigabytes of memory, and upgrades to watch.
+
+Bouée starts from the other end: **whoever answers does not need an asset-management tool, they
+need to see the requests and answer them.**
+
+## What sets it apart
+
+- **Nothing to install.** Python standard library only: no `pip`, no `npm`, no database server, no
+  cache, no message queue. One image and one database file.
+- **Separation that is not cosmetic.** Keeping threads apart is not a display rule: it is an SQL
+  clause. A user who guesses a URL reads nothing more.
+- **Identity comes from elsewhere.** Bouée handles no password, no session, no sign-up: it reads
+  the headers set by your authentication proxy (Authelia, authentik, oauth2-proxy, Keycloak). No
+  extra directory to maintain.
+- **One file to back up.** `bouee.db` — hot-backup safe, encryptable with `age`: public key on the
+  server, private key nowhere on the server.
+- **Four languages**, interface and e-mail: French, German, Italian, English. Each person picks
+  theirs, and receives mail in that language.
+- **It plugs into what you already run**: embeddable views for a dashboard, an optional Prometheus
+  exporter, a token API for an agent.
+
+## In numbers (measured, not estimated)
+
+| | |
+|---|---|
+| Service code | 2,375 lines, one file, commented |
+| Memory at rest | **26 MB** |
+| Empty database | **92 KB**, a single SQLite file |
+| Python dependencies | **0** (12 imports, all standard library) |
+| Languages | 4 (FR, DE, IT, EN) |
+| Test assertions | **384** |
+
+## Features
+
+**For the person writing**
+- open a case: subject, label, message
+- automatic acknowledgement on opening
+- follow their conversations, come back, reply
+- find an exchange by search, archives included
+- read the team's announcements
+- choose their language; it is remembered and used for their e-mail too
+
+**For the team answering**
+- see every request in their boxes, with how long it has been waiting
+- reply, label, close with a final message
+- manual closure, or automatic after N days of inactivity
+- paginated archives, search across the whole history
+- publish an announcement, withdraw it
+- e-mail notifications: one per burst of unread replies — never three mails for a conversation that
+  was never opened. A mail is a summons, not a transcript
+
+**For operations**
+- container with a **read-only** filesystem, unprivileged uid, no published port
+- encrypted hot backup plus a **verified restore** script (integrity, schema and row counts checked
+  before installing)
+- optional Prometheus exporter, seven useful metrics
+- token API for plugging in an agent (n8n, script, model): each token carries its boxes, its labels
+  and its right to close — never more
+- automatic schema migration at start-up
+
+## What it does not do
+
+Better to say it before you install it:
+
+- **no attachments**, no images, no rich formatting: plain text
+- **no account, no password**: you need an authentication proxy in front — this is a component, not
+  a standalone product
+- **no inbound mail**: you cannot open a case by writing to an address; mail goes out, it does not
+  come in
+- **no SLA, no scheduling, no multiple teams**: one instance, one team
+- **no high availability**: one process, one file-based database. A choice, not an oversight
+- **the database is unencrypted on disk**: backups are what gets encrypted
+- **no mobile app**: the web, responsive
+
+Volume: comfortable with tens to a few hundred people and a support team of one to five. It is not
+a call centre — for that, use Zammad.
+
+## Quick start
 
 ```bash
-cp .env.example .env      # puis adapter BOUEE_HOST et les variables de domaine
+cp .env.example .env      # then set BOUEE_HOST and the domain variables
 docker compose up -d --build
 ```
 
-L'application écoute sur le port 8000, sans le publier : elle attend un proxy devant elle
-qui pose les en-têtes d'identité. Voir **[INSTALL.md](INSTALL.md)**.
+The application listens on port 8000 **without publishing it**: it expects a proxy in front that
+sets the identity headers. See **[INSTALL.md](INSTALL.md)**.
 
-Pour voir l'interface sans installer de proxy :
+To see the interface without installing a proxy:
 
 ```bash
 docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
 ```
 
-puis <http://localhost:8000>. Le mode démo ne doit **jamais** être activé sur une instance
-accessible depuis l'extérieur : il donne l'accès sans authentification.
+then <http://localhost:8000>. Demo mode must **never** be enabled on an instance reachable from the
+internet: it grants access without authentication.
 
-## Ce que ça fait
-
-| Pour l'utilisateur | Pour le S.A.V. |
-|---|---|
-| ouvrir un sujet (objet + étiquette) | voir tous les guichets qu'il couvre |
-| suivre ses conversations, y revenir | répondre, étiqueter, archiver |
-| recevoir un accusé à l'ouverture | clore un cas, avec message final |
-| lire les annonces diffusées | diffuser une annonce, la retirer |
-| chercher dans ses échanges | chercher partout, archives comprises |
-| — | brancher un agent (n8n, script, modèle) par jeton, avec ses boîtes et ses étiquettes |
-
-## Langues
-
-L'interface parle **français, allemand, italien et anglais**. Une installation neuve démarre en
-anglais seul — rien à configurer, et le sélecteur de langue reste invisible tant qu'il n'y a qu'une
-langue :
+## Languages
 
 ```yaml
 BOUEE_LANGUES=fr,de,it,en
 ```
 
-L'ordre compte : la première langue est celle de repli, servie à qui n'a pas de préférence
-utilisable. Chaque personne choisit la sienne depuis la roue de l'en-tête ; elle est enregistrée
-côté serveur, et c'est elle qui décide de la langue des mails qu'elle recevra.
+Order matters: the first language is the fallback. A fresh install starts in English only, and the
+language picker stays hidden while a single language is configured. Each person chooses theirs from
+the header; it is stored server-side.
 
-**Pas de romanche.** Le rumantsch grischun n'est couvert par aucun moteur de traduction, et une
-interface à moitié juste serait pire que pas d'interface. Le fichier `rm.json` n'existe pas : une
-langue non déclarée dans `BOUEE_LANGUES` est refusée par l'API.
+Customisable texts (acknowledgement, closure, mails) exist **per language** in `/config`: leaving a
+field empty uses the built-in, already translated text.
 
-Les textes personnalisables (accusé, clôture, mails) existent **par langue**, dans `/config` :
-six textes × quatre langues, présentés en onglets. Laisser un champ vide fait utiliser le texte
-intégré, déjà traduit. Écrire dans un champ fige ce texte, dans cette langue, pour tout le monde —
-c'est un choix d'administrateur, pas une traduction automatique.
+## Labels
 
-## Étiquettes
+The list is **closed** — that is what makes it countable and filterable — and is edited in
+`/config`: add, rename, delete, JSON import/export. Three shapes are accepted on import, and **an
+import never renames an existing label**: duplicates are ignored.
 
-Les étiquettes classent les cas. La liste est **fermée** — c'est ce qui la rend comptable et
-filtrable — et s'édite dans `/config`, réservé au S.A.V. : ajout, renommage, suppression, et
-import/export d'un fichier JSON.
-
-Le format n'a rien de standard : c'est celui de Bouée. Trois formes sont acceptées à l'import,
-et **un import ne renomme jamais une étiquette existante** — les doublons sont ignorés.
-
-```json
-["Imprimante", "NAS"]
-```
-
-```json
-[{"id": "domotique", "label": "Domotique"}]
-```
-
-```json
-{"etiquettes": [{"id": "connexion", "label": "Connexion / comptes"}]}
-```
-
-`id` est facultatif : sans lui, il est dérivé du libellé (`Connexion / comptes` → `connexion`).
-Il sert d'identifiant stable dans l'historique — le renommer après coup n'est pas prévu.
-
-Le plus simple est de partir de l'existant : **`Exporter`** dans `/config` produit exactement le
-format que **`Importer`** accepte. Un exemple complet est versionné dans
-[`exemples/etiquettes.json`](exemples/etiquettes.json).
+The easy path is to start from what you have: **`Export`** produces exactly the format **`Import`**
+accepts. A sample is versioned in [`exemples/etiquettes.json`](exemples/etiquettes.json).
 
 ## Documentation
 
-- **[INSTALL.md](INSTALL.md)** — installation, variables, reverse proxy, sauvegarde, mise à jour.
-- Le code de service est un seul fichier, `app/app.py`, commenté en français.
-- Les tests vivent dans `tests/` et ne touchent jamais une base de production :
-  chaque script démarre son instance sur une base jetable.
+- **[INSTALL.md](INSTALL.md)** — installation, variables, reverse proxy, backup, monitoring,
+  upgrades.
+- `app/app.py` — the whole service, one file, commented.
 
 ## Licence
 
-MIT — voir [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

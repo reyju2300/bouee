@@ -1,12 +1,12 @@
-/* Traduction de l'interface, côté navigateur.
+/* UI translation, browser side.
  *
- * Le code des pages reste écrit en français : c'est la langue de référence, et
- * elle sert de clé. Ce fichier remplace les textes visibles par leur traduction
- * au chargement, puis à chaque nœud ajouté par le JavaScript des pages.
+ * The page code stays written in French: that is the reference language, and
+ * it serves as the key. This file replaces the visible texts with their
+ * translation on load, then on every node added by the page JavaScript.
  *
- * Pourquoi pas un balisage `data-i18n` partout ? Parce que la moitié des textes
- * est construite à la volée (`el.textContent = 'Charger plus'`), et qu'un
- * observateur couvre les deux cas sans réécrire trois mille lignes.
+ * Why not `data-i18n` markup everywhere? Because half of the texts are built
+ * on the fly (`el.textContent = 'Charger plus'`), and an observer covers both
+ * cases without rewriting three thousand lines.
  */
 (function () {
   const COOKIE = 'bouee_langue';
@@ -14,9 +14,9 @@
 
   let langue = LANGUE_PAGE;
   let dico = null;
-  // Le texte français d'origine, par nœud et par attribut. Sans lui, changer de
-  // langue ne retraduisait rien : on ne savait plus si « Nachricht » venait de
-  // « Message » ou devait redevenir « Messaggio ». Un WeakSet ne suffisait pas.
+  // The original French text, per node and per attribute. Without it, changing
+  // language re-translated nothing: you no longer knew whether "Nachricht" came from
+  // "Message" or should become "Messaggio" again. A WeakSet was not enough.
   const origineTexte = new WeakMap();
   const origineAttr = new WeakMap();
 
@@ -25,8 +25,8 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
-  /* Traduit un texte en préservant les espaces de bord : beaucoup de libellés
-   * sont concaténés avec un nombre, et perdre l'espace collerait « 2Fall ». */
+  /* Translate a text while preserving the edge spaces: many labels
+   * are concatenated with a number, and losing the space would glue "2Fall". */
   function traduire(texte) {
     if (!dico) return texte;
     const coeur = texte.trim();
@@ -38,7 +38,7 @@
     return avant + trad + apres;
   }
 
-  /* Traduit un gabarit : « Étiquette utilisée par {n} éléments ». */
+  /* Translate a template: "Label used by {n} items". */
   function T(gabarit, vars) {
     let texte = traduire(gabarit);
     if (vars) {
@@ -115,8 +115,8 @@
       langue = code;
       document.documentElement.lang = code;
     } catch (e) {
-      // Une langue indisponible laisse la page en français : mieux qu'une page
-      // vide, et le trou se voit à l'œil.
+      // An unavailable language leaves the page in French: better than an
+      // empty page, and the gap is visible to the eye.
       console.warn('i18n : dictionnaire indisponible pour', code, e.message);
     }
   }
@@ -140,8 +140,8 @@
       await charger(code);
       parcourir(document.body);
       observer();
-      // Le serveur reste la source de vérité : une préférence enregistrée depuis
-      // un autre poste corrige un cookie absent ou périmé. Une requête, une fois.
+      // The server remains the source of truth: a preference saved from
+      // another machine fixes a missing or stale cookie. One request, once.
       try {
         const r = await fetch('/api/me', {cache: 'no-store'});
         if (!r.ok) return;
@@ -155,14 +155,14 @@
           observer();
         }
       } catch (e) {
-        // Le serveur est peut-être momentanément absent : la page continuera en
-        // français plutôt que de rester vide.
+        // The server may be momentarily absent: the page will continue in
+        // French rather than stay empty.
       }
     },
   };
 
-  // Démarrage immédiat : évite un écran en français qui basculerait après le
-  // premier appel réseau de la page.
+  // Immediate start: avoids a French screen that would switch after the
+  // first network call of the page.
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => window.i18n.demarrer());
   } else {

@@ -16,15 +16,15 @@
          align-items:center;gap:.6rem;flex:0 0 auto}
   header h1{font-size:1rem;margin:0;font-weight:600}
   header .logo{flex:0 0 auto;display:block}
-  /* Le logo et le titre ramenent a la liste : c'est le seul "accueil" de l'application,
-     et il doit se comporter comme un bouton, pas comme une image decorative. */
+  /* The logo and the title lead back to the list: this is the only "home" of the
+     application, and it has to behave like a button, not like a decorative image. */
   header .home{display:flex;align-items:center;gap:.6rem;background:transparent;border:0;
                padding:.15rem .3rem;margin:-.15rem -.3rem;color:inherit;cursor:pointer;border-radius:.5rem}
   header .home:hover{background:#ffffff10}
   header .home:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   header .who{margin-left:auto;color:var(--muted);font-size:.78rem}
   main{flex:1 1 auto;display:flex;min-height:0;overflow:hidden}
-  /* ---------- colonne des conversations ---------- */
+  /* ---------- conversation list column ---------- */
   #liste{width:19rem;border-right:1px solid var(--line);overflow:auto;flex:0 0 auto;display:flex;flex-direction:column}
   #filtres{display:flex;flex-wrap:wrap;gap:.25rem;padding:.55rem .6rem;border-bottom:1px solid var(--line)}
   .puce{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;
@@ -58,11 +58,11 @@
        background:var(--card);white-space:pre-wrap;word-wrap:break-word}
   .msg.moi{align-self:flex-end;background:var(--mine);border:1px solid #0a84ff55}
   .msg .meta{font-size:.68rem;color:var(--muted);margin-top:.3rem;display:flex;gap:.4rem;align-items:center}
-  /* Accuse de reception : ce n'est pas une reponse du S.A.V., et il doit se voir
-     comme tel — cadre pointille, texte discret, jamais la couleur des vraies reponses. */
+  /* Delivery receipt: this is not a reply from support, and it must read
+     as such — dotted border, muted text, never the colour of real replies. */
   .msg.auto{align-self:flex-start;background:transparent;border:1px dashed var(--line);color:var(--muted)}
-  /* Bandeau d'annonces : visible sans être cherché, refermable, disparaît seul
-     à l'expiration. Il ne prend pas la place d'une conversation. */
+  /* Announcement banner: visible without being looked for, dismissible, disappears
+     on its own at expiry. It does not take the place of a conversation. */
   #bandeau{background:#3a2f12;border-bottom:1px solid #6b5220;padding:.75rem 1.1rem;
            display:none;flex-direction:column;gap:.15rem;flex:0 0 auto;max-height:22vh;overflow:auto}
   #bandeau .ann{display:flex;gap:.8rem;align-items:flex-start;padding:.35rem 0}
@@ -80,9 +80,9 @@
   #vide{color:var(--muted);margin:auto;font-size:.9rem;text-align:center;padding:2rem;max-width:26rem}
   form{display:flex;gap:.5rem;padding:.8rem;border-top:1px solid var(--line);
        flex:0 0 auto;background:var(--bg);position:relative;z-index:2;align-items:flex-end}
-  /* La hauteur est pilotée en JS : le champ grandit avec le texte jusqu'à 26 vh,
-     puis défile. Un champ figé à 4 rem oblige à relire son brouillon dans une
-     fenêtre de deux lignes. */
+  /* Height is driven from JS: the field grows with the text up to 26 vh,
+     then scrolls. A field frozen at 4 rem forces you to re-read your draft in a
+     two-line window. */
   textarea{flex:1 1 auto;resize:none;min-height:3.4rem;max-height:26vh;padding:.6rem;
            border-radius:.6rem;border:1px solid var(--line);background:#111;color:var(--text);
            font:inherit;overflow-y:auto;line-height:1.35}
@@ -94,19 +94,19 @@
   button.primary:disabled{opacity:.5}
   button.lien{background:transparent;border:1px solid var(--line);color:var(--muted);
               border-radius:.5rem;font-size:.75rem;padding:.25rem .55rem;cursor:pointer}
-  /* le bouton de pagination des archives */
+  /* the archive pagination button */
   #items .plus-wrap{display:flex;justify-content:center;padding:.5rem .8rem 1rem}
-  /* l'en-tête des résultats de recherche (« 3 résultats pour « x » ») */
+  /* the search results header ("3 results for x") */
   #items .resultats{font-size:.72rem;color:var(--muted);padding:.5rem .9rem .35rem}
-  /* le champ de recherche, au-dessus de la liste */
+  /* the search field, above the list */
   #recherche{width:calc(100% - 1.6rem);margin:.6rem .8rem .2rem;padding:.4rem .6rem;
              background:transparent;border:1px solid var(--line);border-radius:.5rem;
              color:var(--text);font:inherit;font-size:.8rem}
   #recherche::placeholder{color:var(--muted)}
   #recherche:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-  /* la barre du bas de la liste : bascule vers les archives */
+  /* the bottom bar of the list: switches to the archives */
   #archivesBar{padding:.6rem .8rem 1rem;display:flex;justify-content:center}
-  /* création d'un sujet */
+  /* creating a topic */
   #creation{flex:1 1 auto;overflow:auto;padding:1.2rem;display:flex;flex-direction:column;gap:.7rem;max-width:38rem}
   #creation h2{font-size:.95rem;margin:0 0 .2rem}
   #creation label{font-size:.78rem;color:var(--muted);display:block;margin-bottom:.2rem}
@@ -126,10 +126,10 @@
     form textarea{flex:1 1 100%}
   }
   @media(min-width:701px){ #retour{display:none !important} }
-  /* Sélecteur de langue : même discrétion que les autres commandes de
-     l'en-tête, et il n'apparaît que si l'instance propose plusieurs langues. */
-  /* Retour à l'icône d'origine, teintée. `filter` s'applique même aux glyphes
-     couleur : c'est la seule façon d'obtenir un emoji bleu. */
+  /* Language selector: as discreet as the other header controls,
+     and it only appears when the instance offers several languages. */
+  /* Back to the original icon, tinted. `filter` also applies to colour
+     glyphs: it is the only way to get a blue emoji. */
   .globe{font-size:1rem;line-height:1;filter:grayscale(1) brightness(.55)
     sepia(1) saturate(6) hue-rotate(185deg)}
   .panneau-langue{position:fixed;z-index:40;
@@ -143,6 +143,7 @@
   .panneau-langue button[aria-current="true"]{font-weight:600;color:#63b76a}
 </style>
 <script src="/i18n.js"></script>
+<script src="/ui.js"></script>
 </head>
 <body>
 <header>
@@ -184,10 +185,10 @@
 <script>
 const $ = (s) => document.querySelector(s);
 let moi = null, courant = null, dernierId = 0, forcerBas = false, filtre = null;
-// Vue « Archives » : les cas clos, sortis de la liste courante.
+// "Archives" view: closed cases, moved out of the current list.
 let modeArchives = false;
-// Recherche : tant qu'une requête est active, le battement de 4 s ne doit pas
-// écraser les résultats par la liste complète.
+// Search: while a query is active, the 4 s beat must not
+// overwrite the results with the full list.
 let modeRecherche = false, minuteurRecherche = null;
 let boites = {}, etiquettes = {};
 const fluxEl = () => $('#flux');
@@ -196,14 +197,9 @@ const allerEnBas = (doux) => { fluxEl().scrollTo({top: fluxEl().scrollHeight, be
 const heure = (ts) => new Date(ts * 1000).toLocaleString('fr-CH',
   {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
 
-async function api(path, opts) {
-  const r = await fetch(path, Object.assign({headers: {'Content-Type': 'application/json'}}, opts));
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || r.status), {status: r.status});
-  return j;
-}
-const texte = (tag, cls, val) => { const e = document.createElement(tag); if (cls) e.className = cls;
-                                   if (val !== undefined) e.textContent = val; return e; };
+// `texte` is the former name of the shared helper; it is used about fifty
+// times here, the alias avoids rewriting the page.
+const texte = el;
 
 function etiquette(id) {
   const e = texte('span', 'etq ' + id, (etiquettes[id] || id || '—'));
@@ -212,7 +208,7 @@ function etiquette(id) {
 
 function bulle(m) {
   const d = texte('div', 'msg' + (m.mine ? ' moi' : '') + (m.auto ? ' auto' : ''));
-  d.append(texte('div', '', m.body));                    // jamais d'innerHTML
+  d.append(texte('div', '', m.body));                    // never innerHTML
   const meta = texte('div', 'meta');
   if (m.auto) {
     meta.append(texte('span', '', 'Accusé automatique · ' + heure(m.created_at)));
@@ -227,14 +223,14 @@ function bulle(m) {
 function afficherFils(data, ajouter) {
   const zone = $('#items');
   if (ajouter) {
-    // Pagination des archives : on ajoute à la suite sans effacer le déjà vu.
+    // Archive pagination: append at the end without clearing what was already seen.
     document.getElementById('plusArchives')?.parentElement?.remove();
   } else {
     zone.textContent = '';
     dessinerArchives(data);
   }
-  // On ne montre que les etiquettes qui existent dans la liste : dix puces
-  // vides sont du bruit, pas un filtre.
+  // Only show the labels that exist in the list: ten empty
+  // chips are noise, not a filter.
   const presentes = new Set(data.conversations.map(c => c.topic).filter(Boolean));
   if (filtre) presentes.add(filtre);
   dessinerFiltres(presentes);
@@ -257,7 +253,7 @@ function afficherFils(data, ajouter) {
     it.onclick = () => ouvrir(c.id);
     zone.append(it);
   }
-  // Curseur renvoyé par le serveur quand une page pleine a été servie.
+  // Cursor returned by the server when a full page was served.
   if (data.suivant) {
     const b = texte('button', 'lien', 'Charger plus');
     b.id = 'plusArchives';
@@ -279,9 +275,9 @@ async function chargerPlusArchives(before) {
   }
 }
 
-// Le lien qui sépare les cas en cours de leurs archives. Les clos ne figurent
-// plus dans la liste courante : ils ne consomment donc plus le quota et un cas
-// actif ne peut plus disparaître de l'écran à cause d'eux.
+// The link that separates active cases from their archives. Closed cases no
+// longer appear in the current list: they no longer use up the quota and an
+// active case can no longer vanish from the screen because of them.
 function dessinerArchives(data) {
   const barre = $('#archivesBar');
   if (!barre) return;
@@ -301,9 +297,9 @@ function dessinerArchives(data) {
   }
 }
 
-// Résultats de recherche : même forme que la liste, mais chaque entrée porte un
-// extrait du message qui a fait correspondre — sans extrait, on ne sait pas
-// pourquoi un cas remonte.
+// Search results: same shape as the list, but each entry carries an
+// excerpt of the message that matched — without an excerpt, you cannot tell
+// why a case came up.
 function afficherRecherche(d) {
   const zone = $('#items'); zone.textContent = '';
   dessinerArchives({archives: 0});
@@ -345,9 +341,9 @@ async function ouvrir(id) {
   await charger(true);
   allerEnBas();
   rafraichirListe();
-  // Curseur directement dans la zone d'écriture : on ouvre une conversation
-  // pour répondre, pas pour la relire. Pas de focus si le fil est clos — le
-  // champ est alors masqué et le focus n'aurait nulle part où aller.
+  // Cursor directly in the compose area: you open a conversation
+  // to reply, not to re-read it. No focus if the thread is closed — the
+  // field is then hidden and the focus would have nowhere to go.
   const corps = $('#corps');
   if (corps && $('#f').style.display !== 'none') corps.focus();
 }
@@ -355,9 +351,9 @@ async function ouvrir(id) {
 async function charger(force) {
   if (!courant) return;
   try {
-    // `after` : au-delà du premier chargement, on ne demande que les messages
-    // arrivés depuis le dernier affiché. Le serveur renvoie une liste vide
-    // quand il n'y a rien de neuf, et `dernierId` reste alors inchangé.
+    // `after`: beyond the first load, only the messages that arrived
+    // since the last one displayed are requested. The server returns an empty
+    // list when there is nothing new, and `dernierId` then stays unchanged.
     const d = await api('/api/conversations/' + courant + '/messages'
                         + (dernierId ? '?after=' + dernierId : ''));
     $('#convTitre').textContent = d.subject || '(sans objet)';
@@ -366,8 +362,8 @@ async function charger(force) {
     const statut = $('#convStatut');
     statut.style.display = d.status === 'closed' ? 'inline' : 'none';
     statut.textContent = 'close';
-    // Une issue close est definitive : pas de bouton de reouverture, et la zone
-    // de saisie disparait pour l'utilisateur (le serveur refuse de toute facon).
+    // A closed issue is final: no reopen button, and the compose
+    // area disappears for the user (the server refuses anyway).
     $('#f').style.display = d.status === 'closed' ? 'none' : 'flex';
     const b = $('#fermer');
     b.style.display = (d.agent && d.status !== 'closed') ? 'inline-block' : 'none';
@@ -378,9 +374,9 @@ async function charger(force) {
       b.disabled = true;
       try {
         await api('/api/conversations/' + courant + '/close', {method: 'POST'});
-        // Une issue close sort des conversations actives : laisser son corps
-        // affiché donnait une conversation close encore lisible dans le
-        // panneau, jusqu'au prochain changement de page (signalé le 2026-11-27).
+        // A closed issue leaves the active conversations: leaving its body
+        // displayed kept a closed conversation readable in the
+        // panel until the next page change (reported on 2026-11-27).
         retourListe();
       } catch (e) { alert(e.message); }
       b.disabled = false;
@@ -390,10 +386,10 @@ async function charger(force) {
     const flux = fluxEl();
     const etaitEnBas = procheBas();
     const nouveaux = d.messages.filter(m => m.id > dernierId);
-    // `d.messages` vide ne veut plus dire « conversation vide » : au-delà du
-    // premier chargement on ne demande que le delta (`?after`), donc une liste
-    // vide signifie « rien de neuf ». Effacer le flux dans ce cas effaçait la
-    // conversation à chaque battement de 4 s (mesuré le 2026-11-26).
+    // An empty `d.messages` no longer means "empty conversation": beyond the
+    // first load only the delta is requested (`?after`), so an empty list
+    // means "nothing new". Clearing the stream in that case wiped the
+    // conversation on every 4 s beat (measured on 2026-11-26).
     if (!d.messages.length) {
       if (!dernierId && !document.getElementById('vide')) {
         flux.textContent = '';
@@ -420,9 +416,9 @@ async function rafraichirListe() {
 }
 
 function retourListe(versActives) {
-  // Le logo « Bouée » est l'accueil : il ramène toujours aux conversations en
-  // cours, même ouvert depuis les archives. Le bouton « ← Conversations »,
-  // lui, laisse le mode en place (on revient là d'où l'on vient).
+  // The "Bouée" logo is home: it always leads back to the ongoing
+  // conversations, even when opened from the archives. The "← Conversations"
+  // button instead leaves the mode in place (you go back where you came from).
   if (versActives === true) modeArchives = false;
   courant = null;
   document.body.classList.remove('mobile-conv');
@@ -488,7 +484,7 @@ function ecranCreation() {
       await ouvrir(r.id);
       allerEnBas();
     } catch (e) {
-      // 503 = écriture non vérifiée : le serveur refuse d'accuser réception.
+      // 503 = unverified write: the server refuses to acknowledge receipt.
       const m = texte('div', 'message err', e.status === 503
         ? 'Service momentanément indisponible — réessaie dans un instant.'
         : e.message);
@@ -524,7 +520,7 @@ async function chargerAnnonces() {
       const repondre = texte('button', 'doux', 'Poser une question'); repondre.type = 'button';
       repondre.onclick = () => {
         ecranCreation();
-        // pré-remplissage : on répond à propos de cette annonce, pas dans l'annonce
+        // prefill: the reply is about this announcement, not inside the announcement
         setTimeout(() => {
           const suj = document.querySelector('#newSujet'), cor = document.querySelector('#newCorps');
           if (suj && cor) {
@@ -544,12 +540,18 @@ async function chargerAnnonces() {
 $('#nouveau').onclick = () => ecranCreation();
 $('#retour').onclick = retourListe;
 
+// Send lock. Disabling the button was not enough: the Enter key
+// calls `requestSubmit()`, which triggers the form despite the disabled
+// button. Three quick presses sent three times (2026-11-27).
+let envoiEnCours = false;
 $('#f').addEventListener('submit', async (e) => {
   e.preventDefault();
   const corps = $('#corps'), btn = $('#envoyer');
   const val = corps.value.trim();
-  if (!val || !courant) return;
+  if (!val || !courant || envoiEnCours) return;
+  envoiEnCours = true;
   btn.disabled = true;
+  corps.readOnly = true;      // the wait is visible: the field no longer accepts typing
   try {
     await api('/api/conversations/' + courant + '/messages',
       {method: 'POST', body: JSON.stringify({body: val})});
@@ -559,19 +561,19 @@ $('#f').addEventListener('submit', async (e) => {
     await charger();
     rafraichirListe();
   } catch (err) { alert(err.message); }
-  btn.disabled = false; corps.focus();
+  finally { envoiEnCours = false; btn.disabled = false; corps.readOnly = false; corps.focus(); }
 });
 
-// Le champ grandit avec le texte, jusqu'au plafond CSS.
+// The field grows with the text, up to the CSS cap.
 function autoHauteur(t) {
   t.style.height = 'auto';
   t.style.height = Math.min(t.scrollHeight, Math.round(innerHeight * 0.26)) + 'px';
 }
 $('#corps').addEventListener('input', (e) => autoHauteur(e.target));
 
-// Molette au-dessus du champ : si le champ n'a rien à défiler, on fait défiler
-// la conversation. Constaté le 2026-11-26 : au-dessus de la zone de saisie, la
-// molette ne faisait rien et le fil semblait bloqué pendant la rédaction.
+// Wheel above the field: if the field has nothing to scroll, scroll
+// the conversation. Observed on 2026-11-26: above the compose area, the
+// wheel did nothing and the thread seemed stuck while writing.
 $('#corps').addEventListener('wheel', (e) => {
   const t = e.currentTarget;
   if (t.scrollHeight <= t.clientHeight + 1) {
@@ -587,7 +589,7 @@ $('#corps').addEventListener('keydown', (e) => {
 function dessinerFiltres(presentes) {
   const z = $('#filtres'); z.textContent = '';
   const dispo = presentes ? [...presentes] : Object.keys(etiquettes);
-  z.style.display = dispo.length > 1 ? 'flex' : 'none';   // un seul type = pas de filtre
+  z.style.display = dispo.length > 1 ? 'flex' : 'none';   // a single type = no filter
   if (dispo.length <= 1) return;
   const tous = texte('button', 'puce' + (filtre ? '' : ' on'), 'Tout'); tous.type = 'button';
   tous.onclick = () => { filtre = null; rafraichirListe(); };
@@ -602,8 +604,8 @@ function dessinerFiltres(presentes) {
 
 (async () => {
   moi = await api('/api/me');
-  // Le nom du service se règle par BOUEE_TITRE : une installation n'appelle pas
-  // forcément son support « Bouée ».
+  // The service name is set through BOUEE_TITRE: an installation does not
+  // necessarily call its support "Bouée".
   if (moi.titre) {
     document.title = moi.titre;
     const h = document.querySelector('#home h1'); if (h) h.textContent = moi.titre;
@@ -613,18 +615,18 @@ function dessinerFiltres(presentes) {
   $('#qui').textContent = (moi.name || moi.user) + (moi.agent ? ' · S.A.V.' : '');
   if (moi.agent) { $('#config').style.display = 'inline-block';
                    $('#messages').style.display = 'inline-block'; }
-  await rafraichirListe();          // afficherFils dessine le filtre selon les conversations
+  await rafraichirListe();          // afficherFils draws the filter from the conversations
   document.body.classList.add('mobile-conv');
-  // ?conv=<id> permet d'ouvrir directement une conversation : c'est ce que la
-  // cloche des tableaux de bord utilise pour amener au bon message.
+  // ?conv=<id> opens a conversation directly: this is what the
+  // dashboard bell uses to land on the right message.
   const voulu = parseInt(new URLSearchParams(location.search).get('conv') || '', 10);
   const listeConvs = (await api('/api/conversations')).conversations || [];
   const cible = (voulu && listeConvs.find(c => c.id === voulu)) || listeConvs[0];
   if (cible) await ouvrir(cible.id);
   else { document.body.classList.remove('mobile-conv'); $('#vide').textContent = 'Aucune conversation — ouvre un sujet avec « + Nouveau sujet ».'; }
   await chargerAnnonces();
-  // Recherche : 250 ms après la dernière frappe, et retour à la liste dès que
-  // le champ repasse sous deux caractères.
+  // Search: 250 ms after the last keystroke, and back to the list as soon as
+  // the field drops below two characters.
   $('#recherche').addEventListener('input', (e) => {
     clearTimeout(minuteurRecherche);
     const q = e.target.value.trim();
@@ -637,14 +639,14 @@ function dessinerFiltres(presentes) {
     if (e.key === 'Escape') { e.target.value = ''; modeRecherche = false; rafraichirListe(); }
   });
 
-  setInterval(chargerAnnonces, 60000);   // une annonce publiée en cours de session apparaît
+  setInterval(chargerAnnonces, 60000);   // an announcement published during the session appears
   setInterval(async () => { await charger(); await rafraichirListe(); }, 4000);
 })();
 
-// ---- choix de la langue ---------------------------------------------------
-// La préférence est enregistrée côté serveur (elle sert aussi à écrire les mails
-// dans la bonne langue) et doublée d'un cookie posé par i18n.js. Le sélecteur
-// reste caché tant que l'instance ne propose qu'une langue.
+// ---- language selection ---------------------------------------------------
+// The preference is stored server-side (it is also used to write emails
+// in the right language) and backed by a cookie set by i18n.js. The selector
+// stays hidden as long as the instance offers only one language.
 const NOMS_LANGUES = {fr: 'Français', de: 'Deutsch', it: 'Italiano', en: 'English'};
 const btnLangue = document.getElementById('langue');
 
@@ -658,8 +660,8 @@ btnLangue.addEventListener('click', (e) => {
   if (document.querySelector('.panneau-langue')) { fermerPanneauLangue(); return; }
   const panneau = document.createElement('div');
   panneau.className = 'panneau-langue';
-  // Sous le bouton, pas au bord de l'écran : `fixed` + coordonnées du bouton,
-  // parce que l'en-tête peut défiler sans emporter le menu.
+  // Below the button, not at the edge of the screen: `fixed` + button coordinates,
+  // because the header can scroll without carrying the menu away.
   const r = btnLangue.getBoundingClientRect();
   panneau.style.top = (r.bottom + 6) + 'px';
   panneau.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 168)) + 'px';
@@ -674,7 +676,7 @@ btnLangue.addEventListener('click', (e) => {
           method: 'POST', headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({langue: code}),
         });
-      } catch (err) { /* le cookie suffit pour cette visite */ }
+      } catch (err) { /* the cookie is enough for this visit */ }
       if (window.i18n) await window.i18n.choisir(code);
     };
     panneau.append(b);
@@ -685,8 +687,8 @@ btnLangue.addEventListener('click', (e) => {
 document.addEventListener('click', fermerPanneauLangue);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerPanneauLangue(); });
 
-// Les langues ne sont connues qu'après le premier appel de i18n : on interroge
-// l'API de la page, qui la renvoie déjà.
+// Languages are only known after the first i18n call: the page API
+// is then queried, and already returns them.
 fetch('/api/me', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(me => {
   if (me && Array.isArray(me.langues) && me.langues.length > 1) btnLangue.style.display = '';
 }).catch(() => {});
