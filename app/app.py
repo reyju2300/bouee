@@ -752,50 +752,112 @@ def boucle_cloture():
         time.sleep(900)             # every 15 minutes
 
 
-def init_db():
-    """Creates the v2 schema. A v1 database (threads/messages per owner) is taken
-    over as one conversation per thread, in the first box: the copy costs three
-    queries, and the existing trials are not to be thrown away on principle.
+def _migrer_v2(conn, reprise):
+    """v2: creates the full schema. The v1 tables are renamed BEFORE
+    `executescript`, otherwise `CREATE TABLE IF NOT EXISTS messages` leaves
+    the old one in place and the index on `conv_id` fails (`no such column`)."""
+    if reprise:
+        conn.execute("ALTER TABLE threads RENAME TO threads_v1")
+        conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='messages'"
+        ).fetchone() and conn.execute("ALTER TABLE messages RENAME TO messages_v1")
+    conn.executescript(SCHEMA_V2)
+    _seed_boxes(conn)
 
-    The order matters: the v1 tables are renamed BEFORE `executescript`, otherwise
-    `CREATE TABLE IF NOT EXISTS messages` leaves the old one in place and the index
-    on `conv_id` fails (`no such column`)."""
-    with tx() as conn:
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
-        v1 = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='threads'"
-        ).fetchone()
-        reprise = bool(v1) and version < 2 and "owner" in {
-            r["name"] for r in conn.execute("PRAGMA table_info(threads)")
-        }
-        if reprise:
-            conn.execute("ALTER TABLE threads RENAME TO threads_v1")
+
+def _migrer_v2_reprise(conn, reprise):
+    """v2: a v1 database (threads/messages per owner) is taken over as one
+    conversation per thread, in the first box: the copy costs three queries,
+    and the existing trials are not to be thrown away on principle.
+
+    Called at this point of the sequence because the statement order must
+    stay the one the historical code ran."""
+    if reprise:
+        for t in conn.execute("SELECT * FROM threads_v1").fetchall():
+            cur = conn.execute(
+                "INSERT INTO conversations(box, owner, display_name, email, subject, topic,"
+                " created_at, updated_at, user_read_upto, agent_read_upto)"
+                " VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (DEFAULT_BOX, t["owner"], t["display_name"], t["email"],
+                 "Première conversation", DEFAULT_TOPIC, t["created_at"], t["created_at"],
+                 t["user_read_upto"], t["agent_read_upto"]),
+            )
             conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='messages'"
-            ).fetchone() and conn.execute("ALTER TABLE messages RENAME TO messages_v1")
-        conn.executescript(SCHEMA_V2)
-        _seed_boxes(conn)
-        # v5: the labels leave the YAML for the database. They are
-        # usage settings — one is added the day a device is
-        # connected, without rebuilding the container. `BOUEE_TOPICS` now only serves
-        # to seed a new database.
-        conn.executescript("""
+                "INSERT INTO messages(conv_id, author, role, topic, body, created_at)"
+                " SELECT ?, author, role, ?, body, created_at FROM messages_v1"
+                " WHERE owner=? ORDER BY id",
+                (cur.lastrowid, DEFAULT_TOPIC, t["owner"]),
+            )
+        conn.execute("DROP TABLE IF EXISTS messages_v1")
+        conn.execute("DROP TABLE threads_v1")
+
+
+def _migrer_v3(conn):
+    """v3: `sujet` on notifications and `auto` on messages, for a database
+    that already exists."""
+    # v3: `auto` column (acknowledgements) on a database that already exists. ALTER has
+    # no `IF NOT EXISTS`, so the real schema is queried.
+    cols_notif = {r["name"] for r in conn.execute("PRAGMA table_info(notifications)")}
+    if cols_notif and "sujet" not in cols_notif:
+        conn.execute("ALTER TABLE notifications ADD COLUMN sujet TEXT NOT NULL DEFAULT ''")
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(messages)")}
+    if "auto" not in cols:
+        conn.execute("ALTER TABLE messages ADD COLUMN auto INTEGER NOT NULL DEFAULT 0")
+
+
+def _migrer_v4(conn):
+    """v4: default settings, closure delay in days, obsolete texts removed."""
+    for cle, (val, _) in REGLAGES.items():
+        conn.execute("INSERT OR IGNORE INTO settings(key, value, updated_at) VALUES(?,?,?)",
+                     (cle, val, int(time.time())))
+    # The closure delay went from hours to days: an already
+    # set value is converted (rounded up) then the old key disappears,
+    # so that an existing setting is not silently lost.
+    ancien = conn.execute(
+        "SELECT value FROM settings WHERE key='cloture_auto_heures'").fetchone()
+    if ancien and str(ancien["value"]).strip().isdigit() and int(ancien["value"]) > 0:
+        jours = (int(ancien["value"]) + 23) // 24
+        conn.execute("UPDATE settings SET value=? WHERE key='cloture_auto_jours' AND value='0'",
+                     (str(jours),))
+    conn.execute("DELETE FROM settings WHERE key='cloture_auto_heures'")
+    # A setting left at the OLD default value follows the new one: otherwise
+    # a careful text would never reach someone who has customised
+    # nothing. A value modified by the user is not touched.
+    # The six texts are now stored BY LANGUAGE (`accuse_texte_fr`...).
+    # The old monolingual keys are removed, not copied over: their
+    # content was a default, and letting it pass for a customisation
+    # would freeze a language the administrator never chose.
+    conn.execute("""DELETE FROM settings WHERE key IN (
+            'accuse_texte', 'cloture_texte', 'mail_texte_reponse',
+            'mail_texte_cloture', 'mail_texte_resume', 'mail_signature')""")
+
+
+def _migrer_v5(conn):
+    """v5: topics table, seeded from `BOUEE_TOPICS` on a new database."""
+    # v5: the labels leave the YAML for the database. They are
+    # usage settings — one is added the day a device is
+    # connected, without rebuilding the container. `BOUEE_TOPICS` now only serves
+    # to seed a new database.
+    conn.executescript("""
             CREATE TABLE IF NOT EXISTS topics (
                 id       TEXT PRIMARY KEY,
                 label    TEXT NOT NULL,
                 position INTEGER NOT NULL
             );
         """)
-        if not conn.execute("SELECT COUNT(*) FROM topics").fetchone()[0]:
-            for i, t in enumerate(TOPICS):
-                conn.execute(
-                    "INSERT OR IGNORE INTO topics(id, label, position) VALUES(?,?,?)",
-                    (t["id"], t["label"], i))
+    if not conn.execute("SELECT COUNT(*) FROM topics").fetchone()[0]:
+        for i, t in enumerate(TOPICS):
+            conn.execute(
+                "INSERT OR IGNORE INTO topics(id, label, position) VALUES(?,?,?)",
+                (t["id"], t["label"], i))
 
-        # v6: agent tokens. The clear token is NEVER stored — only its
-        # SHA-256 fingerprint is, as for an API key. A copy of the database
-        # therefore does not allow authenticating.
-        conn.execute("""
+
+def _migrer_v6(conn):
+    """v6: agent tokens, then the machine role renamed to `agent`."""
+    # v6: agent tokens. The clear token is NEVER stored — only its
+    # SHA-256 fingerprint is, as for an API key. A copy of the database
+    # therefore does not allow authenticating.
+    conn.execute("""
             CREATE TABLE IF NOT EXISTS agent_tokens (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
                 name       TEXT NOT NULL UNIQUE,
@@ -808,21 +870,21 @@ def init_db():
             )
         """)
 
-        # v6 too: the machine role carried a proper name in the first
-        # version, the one of the agent installed originally. Published software
-        # cannot depend on the name of a particular agent: the historical value
-        # is kept in the SQL below (some databases still have it), but
-        # everything written here is now called `agent`.
-        # SQLite does not modify a CHECK constraint in place: the table is
-        # rebuilt and the value renamed.
-        sql_messages = conn.execute(
-            "SELECT sql FROM sqlite_master WHERE type='table' AND name='messages'"
-        ).fetchone()
-        # The condition bears on the SCHEMA, not on a value: every database whose
-        # constraint does not yet accept `agent` is rebuilt, whatever
-        # name the machine role carried. No proper name hard-coded.
-        if sql_messages and "'agent'" not in (sql_messages["sql"] or ""):
-            conn.execute("""
+    # v6 too: the machine role carried a proper name in the first
+    # version, the one of the agent installed originally. Published software
+    # cannot depend on the name of a particular agent: the historical value
+    # is kept in the SQL below (some databases still have it), but
+    # everything written here is now called `agent`.
+    # SQLite does not modify a CHECK constraint in place: the table is
+    # rebuilt and the value renamed.
+    sql_messages = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='messages'"
+    ).fetchone()
+    # The condition bears on the SCHEMA, not on a value: every database whose
+    # constraint does not yet accept `agent` is rebuilt, whatever
+    # name the machine role carried. No proper name hard-coded.
+    if sql_messages and "'agent'" not in (sql_messages["sql"] or ""):
+        conn.execute("""
                 CREATE TABLE messages_v6 (
                     id         INTEGER PRIMARY KEY AUTOINCREMENT,
                     conv_id    INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -834,75 +896,55 @@ def init_db():
                     created_at INTEGER NOT NULL
                 )
             """)
-            conn.execute("""
+        conn.execute("""
                 INSERT INTO messages_v6(id, conv_id, author, role, auto, topic, body, created_at)
                 SELECT id, conv_id, author,
                        CASE WHEN role IN ('user','sav') THEN role ELSE 'agent' END,
                        auto, topic, body, created_at
                 FROM messages
             """)
-            conn.execute("DROP TABLE messages")
-            conn.execute("ALTER TABLE messages_v6 RENAME TO messages")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conv_id, id)")
-            log("normal", "migration v6 : le rôle machine devient « agent »")
-        # v3: `auto` column (acknowledgements) on a database that already exists. ALTER has
-        # no `IF NOT EXISTS`, so the real schema is queried.
-        cols_notif = {r["name"] for r in conn.execute("PRAGMA table_info(notifications)")}
-        if cols_notif and "sujet" not in cols_notif:
-            conn.execute("ALTER TABLE notifications ADD COLUMN sujet TEXT NOT NULL DEFAULT ''")
-        cols = {r["name"] for r in conn.execute("PRAGMA table_info(messages)")}
-        if "auto" not in cols:
-            conn.execute("ALTER TABLE messages ADD COLUMN auto INTEGER NOT NULL DEFAULT 0")
-        for cle, (val, _) in REGLAGES.items():
-            conn.execute("INSERT OR IGNORE INTO settings(key, value, updated_at) VALUES(?,?,?)",
-                         (cle, val, int(time.time())))
-        # The closure delay went from hours to days: an already
-        # set value is converted (rounded up) then the old key disappears,
-        # so that an existing setting is not silently lost.
-        ancien = conn.execute(
-            "SELECT value FROM settings WHERE key='cloture_auto_heures'").fetchone()
-        if ancien and str(ancien["value"]).strip().isdigit() and int(ancien["value"]) > 0:
-            jours = (int(ancien["value"]) + 23) // 24
-            conn.execute("UPDATE settings SET value=? WHERE key='cloture_auto_jours' AND value='0'",
-                         (str(jours),))
-        conn.execute("DELETE FROM settings WHERE key='cloture_auto_heures'")
-        # A setting left at the OLD default value follows the new one: otherwise
-        # a careful text would never reach someone who has customised
-        # nothing. A value modified by the user is not touched.
-        # The six texts are now stored BY LANGUAGE (`accuse_texte_fr`...).
-        # The old monolingual keys are removed, not copied over: their
-        # content was a default, and letting it pass for a customisation
-        # would freeze a language the administrator never chose.
-        conn.execute("""DELETE FROM settings WHERE key IN (
-            'accuse_texte', 'cloture_texte', 'mail_texte_reponse',
-            'mail_texte_cloture', 'mail_texte_resume', 'mail_signature')""")
-        if reprise:
-            for t in conn.execute("SELECT * FROM threads_v1").fetchall():
-                cur = conn.execute(
-                    "INSERT INTO conversations(box, owner, display_name, email, subject, topic,"
-                    " created_at, updated_at, user_read_upto, agent_read_upto)"
-                    " VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    (DEFAULT_BOX, t["owner"], t["display_name"], t["email"],
-                     "Première conversation", DEFAULT_TOPIC, t["created_at"], t["created_at"],
-                     t["user_read_upto"], t["agent_read_upto"]),
-                )
-                conn.execute(
-                    "INSERT INTO messages(conv_id, author, role, topic, body, created_at)"
-                    " SELECT ?, author, role, ?, body, created_at FROM messages_v1"
-                    " WHERE owner=? ORDER BY id",
-                    (cur.lastrowid, DEFAULT_TOPIC, t["owner"]),
-                )
-            conn.execute("DROP TABLE IF EXISTS messages_v1")
-            conn.execute("DROP TABLE threads_v1")
-        # Language chosen by each user. This table exists because a
-        # mail is written from the browser of the person answering: without
-        # a recorded preference, the server cannot know in which
-        # language to write to the recipient.
-        conn.execute("""CREATE TABLE IF NOT EXISTS preferences (
+        conn.execute("DROP TABLE messages")
+        conn.execute("ALTER TABLE messages_v6 RENAME TO messages")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conv_id, id)")
+        log("normal", "migration v6 : le rôle machine devient « agent »")
+
+
+def _migrer_v7(conn):
+    """v7: per-user language preference."""
+    # Language chosen by each user. This table exists because a
+    # mail is written from the browser of the person answering: without
+    # a recorded preference, the server cannot know in which
+    # language to write to the recipient.
+    conn.execute("""CREATE TABLE IF NOT EXISTS preferences (
             user       TEXT PRIMARY KEY,
             langue     TEXT NOT NULL,
             updated_at INTEGER NOT NULL
         )""")
+
+
+def init_db():
+    """Runs the migrations in the historical order, one function per version,
+    then stamps the database at v7.
+
+    That order is the order the statements have always run in: the migrations
+    replay on an existing database, so it is not to be sorted by version number.
+    Adding a migration is one more `_migrer_vN` function and one more call here,
+    before the final `PRAGMA user_version`."""
+    with tx() as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        v1 = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='threads'"
+        ).fetchone()
+        reprise = bool(v1) and version < 2 and "owner" in {
+            r["name"] for r in conn.execute("PRAGMA table_info(threads)")
+        }
+        _migrer_v2(conn, reprise)
+        _migrer_v5(conn)
+        _migrer_v6(conn)
+        _migrer_v3(conn)
+        _migrer_v4(conn)
+        _migrer_v2_reprise(conn, reprise)
+        _migrer_v7(conn)
         conn.execute("PRAGMA user_version=7")
 
 
@@ -1110,14 +1152,150 @@ class Handler(BaseHTTPRequestHandler):
         return conn.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
 
     # ---------- routes ---------------------------------------------------
+    # ---------- routing ---------------------------------------------------
+    # One table instead of twenty chained `if`: adding a route is one line, and
+    # reading the table shows the whole API at once. Order matters — the first
+    # pattern that matches wins, so a literal segment must come before the
+    # `None` capture of the same depth (`api/topics/importer` before
+    # `api/topics/<id>`).
+    #
+    # Pattern: tuple of segments, `None` captures one. Guard: policy checked
+    # before the handler. Handlers are called as f(self, ident, captures, query);
+    # they write their own response and return None, like `_json` — hence the
+    # sentinel: `None` cannot mean "no route".
+    SANS_ROUTE = object()
+
+    # Pages served without authentication: the reverse proxy has already
+    # authenticated the visitor, and a page needs its own JavaScript to fetch
+    # the identity. `i18n.js` and `ui.js` are ordinary files of the same
+    # volume — without their route they fell into a 404, and the pages stayed
+    # in French with their helpers undefined.
+    PAGES = {
+        "/": "index.html",
+        "/config": "config.html",
+        "/messages": "messages.html",
+        "/notifs": "notifs.html",
+        "/i18n.js": "i18n.js",
+        "/ui.js": "ui.js",
+        # Views meant to be embedded in another dashboard (iframe): no logic of
+        # their own, everything comes from /api/notifs, so they behave the same
+        # everywhere.
+        "/embed/banner": "embed-banner.html",
+        "/embed/bell": "embed-bell.html",
+    }
+
+    ROUTES = (
+        # ---- readings
+        ("GET", ("api", "me"),
+         lambda s, i, c, q: s.get_me(i), None),
+        ("GET", ("api", "config"),
+         lambda s, i, c, q: s.get_config(), "sav"),
+        ("GET", ("api", "annonces"),
+         lambda s, i, c, q: s.list_annonces(i), None),
+        ("GET", ("api", "notifs"),
+         lambda s, i, c, q: s.list_notifs(i), None),
+        ("GET", ("api", "recherche"),
+         lambda s, i, c, q: s.rechercher(i, q), None),
+        ("GET", ("api", "owners"),
+         lambda s, i, c, q: s.list_owners(), "sav"),
+        ("GET", ("api", "agents"),
+         lambda s, i, c, q: s.list_agents(), "agent_bot"),
+        ("GET", ("api", "conversations"),
+         lambda s, i, c, q: s.list_conversations(i, q), None),
+        ("GET", ("api", "unanswered"),
+         lambda s, i, c, q: s.list_unanswered(i), "agent"),
+        ("GET", ("api", "conversations", None, "messages"),
+         lambda s, i, c, q: s.get_messages(i, c[0], q), None),
+        # Export is a GET, not a POST: it is a download. The produced file is
+        # directly re-importable, so it serves as a format model.
+        ("GET", ("api", "topics", "exporter"),
+         lambda s, i, c, q: s.export_topics(i), "agent"),
+        # ---- writings
+        ("POST", ("api", "preferences"),
+         lambda s, i, c, q: s.post_preferences(i), None),
+        ("POST", ("api", "config"),
+         lambda s, i, c, q: s.post_config(i), "sav"),
+        # A token carrying `can_close` has this right: it is post_cloture()
+        # that requires it, with the scope of its boxes. Refusing it here would
+        # make `can_close` have no effect on that token.
+        ("POST", ("api", "config", "cloture"),
+         lambda s, i, c, q: s.post_cloture(i), "agent"),
+        ("POST", ("api", "annonces"),
+         lambda s, i, c, q: s.post_annonce(i), "sav"),
+        ("POST", ("api", "annonces", None, "vue"),
+         lambda s, i, c, q: s.marquer_annonce_vue(i, c[0]), None),
+        ("POST", ("api", "annonces", None, "retirer"),
+         lambda s, i, c, q: s.retirer_annonce(i, c[0]), "sav"),
+        ("POST", ("api", "agents"),
+         lambda s, i, c, q: s.creer_agent(i), "agent_bot"),
+        ("POST", ("api", "agents", None, "supprimer"),
+         lambda s, i, c, q: s.supprimer_agent(i, c[0]), "agent_bot"),
+        ("POST", ("api", "agent", "message"),
+         lambda s, i, c, q: s.post_agent_message(i), "agent"),
+        ("POST", ("api", "conversations"),
+         lambda s, i, c, q: s.create_conversation(i), None),
+        ("POST", ("api", "conversations", None, "messages"),
+         lambda s, i, c, q: s.post_message(i, c[0]), None),
+        ("POST", ("api", "conversations", None, "close"),
+         lambda s, i, c, q: s.set_status(i, c[0], "closed"), None),
+        # Labels: a usage setting, reserved to the support team. The list stays
+        # closed — that is what makes it countable and filterable — but it is
+        # edited here now, no longer in the container YAML.
+        ("POST", ("api", "topics", "importer"),
+         lambda s, i, c, q: s.importer_topics(), "sav"),
+        ("POST", ("api", "topics"),
+         lambda s, i, c, q: s.creer_topic(), "sav"),
+        ("POST", ("api", "topics", None),
+         lambda s, i, c, q: s.renommer_topic(c[0]), "sav"),
+        ("POST", ("api", "topics", None, "supprimer"),
+         lambda s, i, c, q: s.supprimer_topic(c[0]), "sav"),
+    )
+
+    def _autorise(self, garde, ident):
+        """True when the policy lets the caller through. Pure predicate.
+
+        It must NOT return the response of `_json`: that writes to the socket
+        and returns None, so `refus is None` was true for a refusal too — the
+        403 was sent and the handler ran anyway (measured 2026-11-27: an
+        announcement created by a plain user, while the test's 403 assertion
+        stayed green because it only looked at the status code). The 403 is
+        written by the caller, in one place.
+        """
+        if garde is None:
+            return True
+        if garde == "sav":
+            return bool(self._sav_humain(ident))
+        if garde == "agent":
+            return bool(ident["agent"])
+        if garde == "agent_bot":
+            return bool(ident["agent"]) and not ident["bot"]
+        return True
+
+    def _router(self, verbe, parts, ident, query):
+        """Walk ROUTES once; returns SANS_ROUTE when nothing matches."""
+        for v, motif, appel, garde in self.ROUTES:
+            if v != verbe or len(motif) != len(parts):
+                continue
+            captures = []
+            for m, p in zip(motif, parts):
+                if m is None:
+                    captures.append(p)
+                elif m != p:
+                    break
+            else:
+                if not self._autorise(garde, ident):
+                    return self._json(403, {"error": "réservé au S.A.V."})
+                return appel(self, ident, captures, query)
+        return self.SANS_ROUTE
+
     def do_GET(self):
         u = urlparse(self.path)
         path = u.path.rstrip("/") or "/"
         query = parse_qs(u.query)
 
         if path == "/health":
-            # A container running with an unreadable database is not in
-            # health: the database is queried, not only the process.
+            # A container running with an unreadable database is not in health:
+            # the database is queried, not only the process.
             try:
                 with tx() as conn:
                     conn.execute("SELECT 1 FROM conversations LIMIT 1").fetchall()
@@ -1127,114 +1305,25 @@ class Handler(BaseHTTPRequestHandler):
 
         ident = self.identity()
         self._langue = self.langue(ident)
-        if path == "/":
-            return self.serve_static("index.html")
-        if path == "/config":
-            return self.serve_static("config.html")
-        if path == "/messages":
-            return self.serve_static("messages.html")
-        # The translation engine is an ordinary static file; without this
-        # route it fell into a 404 and the pages stayed in French.
-        if path == "/i18n.js":
-            return self.serve_static("i18n.js")
-        # Shared page helpers: one copy instead of three.
-        if path == "/ui.js":
-            return self.serve_static("ui.js")
-        # Views meant to be embedded in another dashboard (iframe).
-        # They contain no logic of their own for the dashboard: everything comes from
-        # /api/notifs, so they work identically everywhere.
-        if path == "/embed/banner":
-            return self.serve_static("embed-banner.html")
-        if path == "/embed/bell":
-            return self.serve_static("embed-bell.html")
-        if path == "/notifs":
-            return self.serve_static("notifs.html")
+        page = self.PAGES.get(path)
+        if page:
+            return self.serve_static(page)
         if ident is None:
             return self._json(401, {"error": "non authentifié"})
-
         parts = [unquote(p) for p in path.split("/") if p]
 
-        # Language dictionary, served as is. It lives under `static/i18n/`,
-        # so it follows the page in the same volume — no dedicated route to
-        # maintain, and a browser cache that works.
+        # The language dictionary is a file under `static/i18n/`: its suffix
+        # decides, which the segment table below cannot express.
         if len(parts) == 2 and parts[0] == "i18n" and parts[1].endswith(".json"):
             langue = langue_demandee(parts[1][:-5])
             if not langue:
                 return self._json(404, {"error": "langue non proposée"})
             return self.serve_static(f"i18n/{langue}.json")
 
-        if parts == ["api", "me"]:
-            with tx() as conn:
-                etiquettes = lire_topics(conn)
-            return self._json(200, {
-                "user": ident["user"], "name": ident["name"], "agent": ident["agent"],
-                "boxes": [{"id": b["id"], "label": b["label"]} for b in BOXES],
-                "topics": etiquettes,
-                "titre": TITRE,
-                # The language and the list: the selector only appears if the instance
-                # offers several. A recorded preference wins over
-                # the browser header, which only serves for the first contact.
-                "langue": self.langue(ident),
-                "langues": list(LANGUES),
-                "lu": sorted(self._boites_lues(ident)),
-            })
-
-        if parts == ["api", "config"]:
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.get_config()
-
-        if parts == ["api", "annonces"]:
-            return self.list_annonces(ident)
-
-        if parts == ["api", "notifs"]:
-            return self.list_notifs(ident)
-
-        if parts == ["api", "recherche"]:
-            return self.rechercher(ident, query)
-
-        if parts == ["api", "owners"]:
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.list_owners()
-
-        if parts == ["api", "agents"]:
-            if not ident["agent"] or ident["bot"]:
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.list_agents()
-
-        if parts == ["api", "conversations"]:
-            return self.list_conversations(ident, query)
-
-        if parts == ["api", "unanswered"]:
-            if not ident["agent"]:
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.list_unanswered(ident)
-
-        if len(parts) == 4 and parts[:2] == ["api", "conversations"] and parts[3] == "messages":
-            return self.get_messages(ident, parts[2], query)
-
-        # Label export: GET, and not POST — it is a download.
-        # The produced file is directly re-importable, it serves as a format
-        # model for whoever wants to write their own by hand.
-        if parts == ["api", "topics", "exporter"]:
-            if not ident["agent"]:
-                return self._json(403, {"error": "réservé au S.A.V."})
-            with tx() as conn:
-                etiquettes = [{"id": t["id"], "label": t["label"]}
-                              for t in lire_topics(conn)]
-            corps = json.dumps({"etiquettes": etiquettes}, ensure_ascii=False,
-                               indent=2).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Disposition",
-                             'attachment; filename="bouee-etiquettes.json"')
-            self.send_header("Content-Length", str(len(corps)))
-            self.end_headers()
-            self.wfile.write(corps)
-            return
-
-        return self._json(404, {"error": "not found"})
+        reponse = self._router("GET", parts, ident, query)
+        if reponse is self.SANS_ROUTE:
+            return self._json(404, {"error": "not found"})
+        return reponse
 
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/")
@@ -1244,71 +1333,42 @@ class Handler(BaseHTTPRequestHandler):
         self._langue = self.langue(ident)
         parts = [unquote(p) for p in path.split("/") if p]
 
-        # Language preference: everyone their own, at any time. It is not an
-        # instance setting — hence a route distinct from /api/config, open to
-        # every authenticated user.
-        if parts == ["api", "preferences"]:
-            return self.post_preferences(ident)
-        if parts == ["api", "config"]:
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.post_config(ident)
-        if parts == ["api", "config", "cloture"]:
-            # A token carrying `can_close` has this right: it is post_cloture()
-            # that requires it, with the scope of its boxes. Refusing it here would make
-            # `can_close` without effect on that token.
-            if not ident["agent"]:
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.post_cloture(ident)
-        if parts == ["api", "annonces"]:
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.post_annonce(ident)
-        if len(parts) == 4 and parts[:2] == ["api", "annonces"] and parts[3] == "vue":
-            return self.marquer_annonce_vue(ident, parts[2])
-        if len(parts) == 4 and parts[:2] == ["api", "annonces"] and parts[3] == "retirer":
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.retirer_annonce(ident, parts[2])
-        if parts == ["api", "agents"]:
-            if not ident["agent"] or ident["bot"]:
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.creer_agent(ident)
-        if len(parts) == 4 and parts[:2] == ["api", "agents"] and parts[3] == "supprimer":
-            if not ident["agent"] or ident["bot"]:
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.supprimer_agent(ident, parts[2])
-        if parts == ["api", "agent", "message"]:
-            if not ident["agent"]:
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.post_agent_message(ident)
-        if parts == ["api", "conversations"]:
-            return self.create_conversation(ident)
-        if len(parts) == 4 and parts[:2] == ["api", "conversations"] and parts[3] == "messages":
-            return self.post_message(ident, parts[2])
-        if len(parts) == 4 and parts[:2] == ["api", "conversations"] and parts[3] == "close":
-            return self.set_status(ident, parts[2], "closed")
+        reponse = self._router("POST", parts, ident, None)
+        if reponse is self.SANS_ROUTE:
+            return self._json(404, {"error": "not found"})
+        return reponse
 
-        # Labels: usage setting, reserved to the support team. The list stays
-        # closed (that is what makes it countable and filterable), but it
-        # is now edited here and no longer in the YAML of the container.
-        if parts == ["api", "topics"]:
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.creer_topic()
-        if parts == ["api", "topics", "importer"]:
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.importer_topics()
-        if len(parts) == 3 and parts[:2] == ["api", "topics"]:
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.renommer_topic(parts[2])
-        if len(parts) == 4 and parts[:2] == ["api", "topics"] and parts[3] == "supprimer":
-            if not self._sav_humain(ident):
-                return self._json(403, {"error": "réservé au S.A.V."})
-            return self.supprimer_topic(parts[2])
-        return self._json(404, {"error": "not found"})
+
+    def get_me(self, ident):
+        with tx() as conn:
+            etiquettes = lire_topics(conn)
+        return self._json(200, {
+            "user": ident["user"], "name": ident["name"], "agent": ident["agent"],
+            "boxes": [{"id": b["id"], "label": b["label"]} for b in BOXES],
+            "topics": etiquettes,
+            "titre": TITRE,
+            # The language and the list: the selector only appears if the
+            # instance offers several. A recorded preference wins over the
+            # browser header, which only serves for the first contact.
+            "langue": self.langue(ident),
+            "langues": list(LANGUES),
+            "lu": sorted(self._boites_lues(ident)),
+        })
+
+    def export_topics(self, ident):
+        """Label list as a downloadable JSON file, directly re-importable."""
+        with tx() as conn:
+            etiquettes = [{"id": t["id"], "label": t["label"]}
+                          for t in lire_topics(conn)]
+        corps = json.dumps({"etiquettes": etiquettes}, ensure_ascii=False,
+                           indent=2).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Disposition",
+                         'attachment; filename="bouee-etiquettes.json"')
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
 
     # ---------- implementations ------------------------------------------
     def langue(self, ident):

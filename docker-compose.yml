@@ -19,7 +19,7 @@ services:
     build:
       context: ${BOUEE_ROOT:?}/app
       dockerfile: Dockerfile
-    image: bouee:1.12.3
+    image: bouee:1.12.4
     container_name: bouee
     restart: unless-stopped
     # Secrets (SMTP password). The file may stay empty: `env_file` only injects
