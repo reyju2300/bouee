@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bouée — notifications</title>
+<style>
+  /* Pastille seule, à la taille exacte de celle du clair/sombre (44×44).
+     Aucune zone morte : le cadre est transparent et ne contient qu'un lien.
+     Le clic ouvre la page des messages dans la fenêtre entière (`_top`).
+     Un panneau déroulant serait impossible ici : une iframe, même transparente,
+     capte tous les clics de sa zone — mesuré le 2026-11-26. */
+  html,body{margin:0;padding:0;background:transparent;height:100%;overflow:hidden;
+            font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  /* Deux jeux de couleurs, calqués sur la pastille clair/sombre du tableau de
+     bord (--jrl-pill-*). Le thème arrive par l'URL (`?theme=clair`), parce
+     qu'une iframe ne peut pas lire le thème de sa page hôte : c'est le CSS du
+     dashboard qui choisit laquelle des deux iframes afficher. */
+  :root{--pill-bg:rgba(255,255,255,.09);--pill-line:rgba(255,255,255,.14);
+        --pill-hover:rgba(255,255,255,.16);--pill-icon:#f5f5f7}
+  body.theme-clair{--pill-bg:rgba(255,255,255,.92);--pill-line:rgba(0,0,0,.09);
+        --pill-hover:#ffffff;--pill-icon:#1d1d1f}
+  #cloche{position:absolute;top:0;right:0;width:44px;height:44px;border-radius:50%;
+          display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none;
+          background:var(--pill-bg);border:1px solid var(--pill-line);
+          -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+          box-shadow:0 2px 10px rgba(0,0,0,.16);
+          transition:transform .16s ease,background .16s ease}
+  #cloche:hover{transform:scale(1.05);background:var(--pill-hover)}
+  #cloche:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
+  #cloche svg{width:20px;height:20px;stroke:var(--pill-icon);fill:none;stroke-width:1.9;
+              stroke-linecap:round;stroke-linejoin:round}
+  #badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;border-radius:999px;
+         background:#e5484d;color:#fff;font-size:10px;font-weight:700;line-height:18px;
+         text-align:center;padding:0 4px;box-shadow:0 0 0 2px rgba(0,0,0,.22);
+         display:none;transform-origin:center}
+  /* Un pouls lent, pas un clignotement : le badge signale sans agresser. */
+  @keyframes pouls{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.13);opacity:.82}}
+  #badge.actif{display:block;animation:pouls 2.6s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){#badge.actif{animation:none}}
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<script>
+  // Le thème vient de l'URL (le dashboard ne peut pas le pousser autrement).
+  document.body.className = 'theme-' +
+    (new URLSearchParams(location.search).get('theme') === 'clair' ? 'clair' : 'sombre');
+</script>
+<a id="cloche" href="/notifs" target="_top" aria-label="Messages à lire" title="Messages à lire">
+  <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+    <path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+  <span id="badge">0</span>
+</a>
+<script>
+const badge = document.getElementById('badge');
+const cloche = document.getElementById('cloche');
+
+async function rafraichir() {
+  try {
+    const r = await fetch('/api/notifs', {credentials: 'same-origin'});
+    if (!r.ok) return;
+    const d = await r.json();
+    const n = d.total ?? d.non_lus ?? 0;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.classList.toggle('actif', n > 0);
+    cloche.title = n
+      ? n + (n > 1 ? ' notifications à lire' : ' notification à lire')
+      : 'Rien à lire';
+  } catch (e) { /* réseau indisponible : la pastille reste neutre */ }
+}
+
+rafraichir();
+setInterval(rafraichir, 60000);
+</script>
+</body>
+</html>

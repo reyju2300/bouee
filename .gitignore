@@ -1,0 +1,24 @@
+# Ce qui ne doit JAMAIS partir sur un dépôt public.
+.env
+.env.local
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Restes d'exécution
+__pycache__/
+*.pyc
+*.log
+
+# Binaires de sauvegarde (8 Mo) et clé publique de l'installation :
+# `age` s'installe côté système (apt install age), ou se télécharge à part.
+bin/
+bouee-age.pub
+
+# Bureautique et divers
+.DS_Store
+Thumbs.db
+*~
+
+secrets.env

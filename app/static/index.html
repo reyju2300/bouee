@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bouée</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCb3XDqWUg4oCUIGZpbCBkdSBTLkEuVi4iPiA8dGl0bGU+Qm91w6llIOKAlCBmaWwgZHUgUy5BLlYuPC90aXRsZT4gPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxOTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2Y1OWUwYiIgc3Ryb2tlLXdpZHRoPSI5NiIvPiA8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjE5NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTE1YzA1IiBzdHJva2Utd2lkdGg9Ijk2IiBzdHJva2UtZGFzaGFycmF5PSI4IDYwIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgb3BhY2l0eT0iMC41NSIvPiA8ZyBmaWxsPSIjZWVmNGZhIj4gPHJlY3QgeD0iMjA4IiB5PSIxMiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiByeD0iMTAiLz4gPHJlY3QgeD0iMjA4IiB5PSI0MDQiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgcng9IjEwIi8+IDxyZWN0IHg9IjEyIiB5PSIyMDgiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgcng9IjEwIi8+IDxyZWN0IHg9IjQwNCIgeT0iMjA4IiB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIxMCIvPiA8L2c+IDwvc3ZnPg==">
+<style>
+  :root{--bg:#1c1c1e;--card:#2c2c2e;--line:#3a3a3c;--text:#f5f5f7;--muted:#a1a1a6;--blue:#0a84ff;--mine:#0a84ff22;--amber:#f59e0b}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       display:flex;flex-direction:column;overflow:hidden}
+  header{padding:.9rem 1.1rem;border-bottom:1px solid var(--line);display:flex;
+         align-items:center;gap:.6rem;flex:0 0 auto}
+  header h1{font-size:1rem;margin:0;font-weight:600}
+  header .logo{flex:0 0 auto;display:block}
+  /* Le logo et le titre ramenent a la liste : c'est le seul "accueil" de l'application,
+     et il doit se comporter comme un bouton, pas comme une image decorative. */
+  header .home{display:flex;align-items:center;gap:.6rem;background:transparent;border:0;
+               padding:.15rem .3rem;margin:-.15rem -.3rem;color:inherit;cursor:pointer;border-radius:.5rem}
+  header .home:hover{background:#ffffff10}
+  header .home:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  header .who{margin-left:auto;color:var(--muted);font-size:.78rem}
+  main{flex:1 1 auto;display:flex;min-height:0;overflow:hidden}
+  /* ---------- colonne des conversations ---------- */
+  #liste{width:19rem;border-right:1px solid var(--line);overflow:auto;flex:0 0 auto;display:flex;flex-direction:column}
+  #filtres{display:flex;flex-wrap:wrap;gap:.25rem;padding:.55rem .6rem;border-bottom:1px solid var(--line)}
+  .puce{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;
+        font:inherit;font-size:.7rem;padding:.12rem .5rem;cursor:pointer}
+  .puce.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  #liste .item{padding:.65rem .9rem;border-bottom:1px solid var(--line);cursor:pointer}
+  #liste .item:hover{background:#ffffff08}
+  #liste .item.actif{background:#ffffff12}
+  #liste .nom{font-weight:600;font-size:.9rem;display:flex;gap:.4rem;align-items:center}
+  #liste .sujet{font-size:.82rem;color:var(--text);margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #liste .apercu{color:var(--muted);font-size:.76rem;white-space:nowrap;
+                 overflow:hidden;text-overflow:ellipsis;margin-top:.15rem}
+  #liste .meta{display:flex;gap:.35rem;align-items:center;margin-top:.3rem;flex-wrap:wrap}
+  .etq{font-size:.66rem;border-radius:.35rem;padding:.05rem .35rem;background:#ffffff14;color:var(--muted)}
+  .etq.mediatheque{background:#8b5cf622;color:#c4b5fd}
+  .etq.acces{background:#10b98122;color:#6ee7b7}
+  .etq.parc{background:#f59e0b22;color:#fcd34d}
+  .etq.sav{background:#0a84ff22;color:#93c5fd}
+  .badge{font-size:.66rem;border-radius:.35rem;padding:.05rem .35rem;border:1px solid var(--line);color:var(--muted)}
+  .pastille{background:var(--blue);color:#fff;border-radius:999px;font-size:.66rem;
+            padding:.05rem .35rem;margin-left:auto}
+  .ferme{opacity:.55}
+  /* ---------- conversation ---------- */
+  #conv{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0}
+  #convEntete{padding:.6rem .9rem;border-bottom:1px solid var(--line);display:flex;gap:.5rem;
+              align-items:center;flex:0 0 auto;flex-wrap:wrap}
+  #convEntete .titre{font-weight:600;font-size:.92rem}
+  #flux{flex:1 1 auto;overflow-y:auto;min-height:0;overscroll-behavior:contain;
+        padding:1rem;display:flex;flex-direction:column;gap:.6rem}
+  .msg{max-width:min(34rem,86%);padding:.6rem .8rem;border-radius:.85rem;
+       background:var(--card);white-space:pre-wrap;word-wrap:break-word}
+  .msg.moi{align-self:flex-end;background:var(--mine);border:1px solid #0a84ff55}
+  .msg .meta{font-size:.68rem;color:var(--muted);margin-top:.3rem;display:flex;gap:.4rem;align-items:center}
+  /* Accuse de reception : ce n'est pas une reponse du S.A.V., et il doit se voir
+     comme tel — cadre pointille, texte discret, jamais la couleur des vraies reponses. */
+  .msg.auto{align-self:flex-start;background:transparent;border:1px dashed var(--line);color:var(--muted)}
+  /* Bandeau d'annonces : visible sans être cherché, refermable, disparaît seul
+     à l'expiration. Il ne prend pas la place d'une conversation. */
+  #bandeau{background:#3a2f12;border-bottom:1px solid #6b5220;padding:.75rem 1.1rem;
+           display:none;flex-direction:column;gap:.15rem;flex:0 0 auto;max-height:22vh;overflow:auto}
+  #bandeau .ann{display:flex;gap:.8rem;align-items:flex-start;padding:.35rem 0}
+  #bandeau .ann+.ann{border-top:1px solid #6b522044}
+  #bandeau .ann .txt{flex:1 1 auto;min-width:0}
+  #bandeau .ann b{font-size:.88rem;color:#fcd34d}
+  #bandeau .ann p{margin:.15rem 0 0;font-size:.82rem;white-space:pre-wrap;color:var(--text)}
+  #bandeau .ann .actions{display:flex;gap:.4rem;flex:0 0 auto}
+  #bandeau button{font-size:.75rem;padding:.3rem .6rem;border-radius:.5rem}
+  #bandeau button.doux{background:transparent;border:1px solid #6b5220;color:#fcd34d;font-weight:500}
+  header a.lien{text-decoration:none;display:none;color:var(--muted);font-size:1.15rem;
+                line-height:1;padding:.3rem .45rem;border-radius:.5rem}
+  header a.lien:hover{color:var(--text);background:#ffffff10}
+  header a.lien:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  #vide{color:var(--muted);margin:auto;font-size:.9rem;text-align:center;padding:2rem;max-width:26rem}
+  form{display:flex;gap:.5rem;padding:.8rem;border-top:1px solid var(--line);
+       flex:0 0 auto;background:var(--bg);position:relative;z-index:2;align-items:flex-end}
+  /* La hauteur est pilotée en JS : le champ grandit avec le texte jusqu'à 26 vh,
+     puis défile. Un champ figé à 4 rem oblige à relire son brouillon dans une
+     fenêtre de deux lignes. */
+  textarea{flex:1 1 auto;resize:none;min-height:3.4rem;max-height:26vh;padding:.6rem;
+           border-radius:.6rem;border:1px solid var(--line);background:#111;color:var(--text);
+           font:inherit;overflow-y:auto;line-height:1.35}
+  select{padding:.55rem .5rem;border-radius:.6rem;border:1px solid var(--line);background:#111;
+         color:var(--text);font:inherit;font-size:.82rem}
+  button{font:inherit}
+  button.primary{padding:.6rem 1.1rem;border:0;border-radius:.6rem;background:var(--blue);
+         color:#fff;font-weight:600;cursor:pointer}
+  button.primary:disabled{opacity:.5}
+  button.lien{background:transparent;border:1px solid var(--line);color:var(--muted);
+              border-radius:.5rem;font-size:.75rem;padding:.25rem .55rem;cursor:pointer}
+  /* le bouton de pagination des archives */
+  #items .plus-wrap{display:flex;justify-content:center;padding:.5rem .8rem 1rem}
+  /* l'en-tête des résultats de recherche (« 3 résultats pour « x » ») */
+  #items .resultats{font-size:.72rem;color:var(--muted);padding:.5rem .9rem .35rem}
+  /* le champ de recherche, au-dessus de la liste */
+  #recherche{width:calc(100% - 1.6rem);margin:.6rem .8rem .2rem;padding:.4rem .6rem;
+             background:transparent;border:1px solid var(--line);border-radius:.5rem;
+             color:var(--text);font:inherit;font-size:.8rem}
+  #recherche::placeholder{color:var(--muted)}
+  #recherche:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+  /* la barre du bas de la liste : bascule vers les archives */
+  #archivesBar{padding:.6rem .8rem 1rem;display:flex;justify-content:center}
+  /* création d'un sujet */
+  #creation{flex:1 1 auto;overflow:auto;padding:1.2rem;display:flex;flex-direction:column;gap:.7rem;max-width:38rem}
+  #creation h2{font-size:.95rem;margin:0 0 .2rem}
+  #creation label{font-size:.78rem;color:var(--muted);display:block;margin-bottom:.2rem}
+  #creation .rangee{display:flex;gap:.6rem;flex-wrap:wrap}
+  #creation .rangee>div{flex:1 1 12rem}
+  #creation input,#creation textarea{width:100%;padding:.6rem;border-radius:.6rem;border:1px solid var(--line);
+        background:#111;color:var(--text);font:inherit}
+  #creation textarea{height:8rem;resize:vertical}
+  #creation .actions{display:flex;gap:.6rem;margin-top:.3rem}
+  @media(max-width:700px){
+    #liste{width:100%;border-right:0}
+    main{flex-direction:column}
+    #conv{padding:0}
+    body.mobile-conv #liste{display:none}
+    body:not(.mobile-conv) #conv{display:none}
+    form{flex-wrap:wrap}
+    form textarea{flex:1 1 100%}
+  }
+  @media(min-width:701px){ #retour{display:none !important} }
+  /* Sélecteur de langue : même discrétion que les autres commandes de
+     l'en-tête, et il n'apparaît que si l'instance propose plusieurs langues. */
+  /* Retour à l'icône d'origine, teintée. `filter` s'applique même aux glyphes
+     couleur : c'est la seule façon d'obtenir un emoji bleu. */
+  .globe{font-size:1rem;line-height:1;filter:grayscale(1) brightness(.55)
+    sepia(1) saturate(6) hue-rotate(185deg)}
+  .panneau-langue{position:fixed;z-index:40;
+    background:var(--card,#1b1b1e);border:1px solid var(--line,#333);
+    border-radius:8px;padding:.25rem;display:flex;flex-direction:column;
+    min-width:9rem;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+  .panneau-langue button{background:none;border:0;color:var(--text,#e8e8ea);
+    text-align:left;padding:.4rem .6rem;border-radius:6px;font:inherit;
+    font-size:.85rem;cursor:pointer}
+  .panneau-langue button:hover{background:rgba(255,255,255,.08)}
+  .panneau-langue button[aria-current="true"]{font-weight:600;color:#63b76a}
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <button id="home" class="home" title="Toutes les conversations" aria-label="Retour a la liste des conversations">
+  <svg class="logo" viewBox="0 0 512 512" width="26" height="26" aria-hidden="true"> <circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/> <circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96" stroke-dasharray="8 60" stroke-linecap="butt" opacity="0.55"/> <g fill="#eef4fa"> <rect x="208" y="12" width="96" height="96" rx="10"/> <rect x="208" y="404" width="96" height="96" rx="10"/> <rect x="12" y="208" width="96" height="96" rx="10"/> <rect x="404" y="208" width="96" height="96" rx="10"/> </g> </svg>
+  <h1>Bouée</h1>
+  </button>
+  <button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem">+ Nouveau sujet</button>
+  <a id="messages" class="lien" href="/messages" title="Messages du S.A.V." aria-label="Messages">✉</a>
+  <a id="config" class="lien" href="/config" title="Paramètres du S.A.V." aria-label="Paramètres">⚙</a>
+  <button id="langue" class="lien" style="display:none" title="Langue" aria-label="Langue"><span class="globe" aria-hidden="true">🌐</span></button>
+  <span class="who" id="qui"></span>
+  <button id="retour" class="lien" style="display:none">← Conversations</button>
+</header>
+<div id="bandeau"></div>
+<main>
+  <aside id="liste">
+    <input id="recherche" type="search" placeholder="Rechercher…" autocomplete="off"
+           aria-label="Rechercher dans les conversations">
+    <div id="filtres"></div>
+    <div id="items"></div>
+    <div id="archivesBar"></div>
+  </aside>
+  <section id="conv">
+    <div id="convEntete" style="display:none">
+      <span class="titre" id="convTitre"></span>
+      <span class="etq" id="convEtq"></span>
+      <span class="badge" id="convBox"></span>
+      <span class="badge" id="convStatut" style="display:none"></span>
+      <button id="fermer" class="primary" style="margin-left:auto;padding:.55rem 1.1rem;font-size:.9rem"></button>
+    </div>
+    <div id="flux"><div id="vide">Choisis une conversation.</div></div>
+    <form id="f" style="display:none">
+      <textarea id="corps" placeholder="Écris ton message…" maxlength="4000"></textarea>
+      <button id="envoyer" class="primary">Envoyer</button>
+    </form>
+  </section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+let moi = null, courant = null, dernierId = 0, forcerBas = false, filtre = null;
+// Vue « Archives » : les cas clos, sortis de la liste courante.
+let modeArchives = false;
+// Recherche : tant qu'une requête est active, le battement de 4 s ne doit pas
+// écraser les résultats par la liste complète.
+let modeRecherche = false, minuteurRecherche = null;
+let boites = {}, etiquettes = {};
+const fluxEl = () => $('#flux');
+const procheBas = () => { const f = fluxEl(); return f.scrollHeight - f.scrollTop - f.clientHeight < 80; };
+const allerEnBas = (doux) => { fluxEl().scrollTo({top: fluxEl().scrollHeight, behavior: doux ? 'smooth' : 'auto'}); };
+const heure = (ts) => new Date(ts * 1000).toLocaleString('fr-CH',
+  {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({headers: {'Content-Type': 'application/json'}}, opts));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || r.status), {status: r.status});
+  return j;
+}
+const texte = (tag, cls, val) => { const e = document.createElement(tag); if (cls) e.className = cls;
+                                   if (val !== undefined) e.textContent = val; return e; };
+
+function etiquette(id) {
+  const e = texte('span', 'etq ' + id, (etiquettes[id] || id || '—'));
+  return e;
+}
+
+function bulle(m) {
+  const d = texte('div', 'msg' + (m.mine ? ' moi' : '') + (m.auto ? ' auto' : ''));
+  d.append(texte('div', '', m.body));                    // jamais d'innerHTML
+  const meta = texte('div', 'meta');
+  if (m.auto) {
+    meta.append(texte('span', '', 'Accusé automatique · ' + heure(m.created_at)));
+  } else {
+    meta.append(texte('span', '', m.author), texte('span', '', '· ' + heure(m.created_at)));
+    if (m.topic) meta.append(etiquette(m.topic));
+  }
+  d.append(meta);
+  return d;
+}
+
+function afficherFils(data, ajouter) {
+  const zone = $('#items');
+  if (ajouter) {
+    // Pagination des archives : on ajoute à la suite sans effacer le déjà vu.
+    document.getElementById('plusArchives')?.parentElement?.remove();
+  } else {
+    zone.textContent = '';
+    dessinerArchives(data);
+  }
+  // On ne montre que les etiquettes qui existent dans la liste : dix puces
+  // vides sont du bruit, pas un filtre.
+  const presentes = new Set(data.conversations.map(c => c.topic).filter(Boolean));
+  if (filtre) presentes.add(filtre);
+  dessinerFiltres(presentes);
+  const liste = data.conversations.filter(c => !filtre || c.topic === filtre);
+  if (!liste.length) {
+    zone.append(texte('div', 'item', data.conversations.length ? 'Rien avec ce filtre.' : 'Aucune conversation.'));
+    return;
+  }
+  for (const c of liste) {
+    const it = texte('div', 'item' + (courant === c.id ? ' actif' : '') + (c.status === 'closed' ? ' ferme' : ''));
+    const nom = texte('div', 'nom', data.agent ? (c.name || c.owner) : (boites[c.box] || c.box));
+    if (c.unread) nom.append(texte('span', 'pastille', c.unread));
+    const sujet = texte('div', 'sujet', c.subject || '(sans objet)');
+    const ap = texte('div', 'apercu', c.last ? c.last.body.slice(0, 70) : 'Pas encore de message');
+    const meta = texte('div', 'meta');
+    if (c.topic) meta.append(etiquette(c.topic));
+    if (data.agent && boites[c.box]) meta.append(texte('span', 'badge', boites[c.box]));
+    if (c.status === 'closed') meta.append(texte('span', 'badge', 'fermée'));
+    it.append(nom, sujet, ap, meta);
+    it.onclick = () => ouvrir(c.id);
+    zone.append(it);
+  }
+  // Curseur renvoyé par le serveur quand une page pleine a été servie.
+  if (data.suivant) {
+    const b = texte('button', 'lien', 'Charger plus');
+    b.id = 'plusArchives';
+    b.type = 'button';
+    b.onclick = () => chargerPlusArchives(data.suivant);
+    const enveloppe = texte('div', 'plus-wrap');
+    enveloppe.append(b);
+    zone.append(enveloppe);
+  }
+}
+
+async function chargerPlusArchives(before) {
+  const b = document.getElementById('plusArchives');
+  if (b) { b.disabled = true; b.textContent = 'Chargement…'; }
+  try {
+    afficherFils(await api('/api/conversations?archives=1&before=' + encodeURIComponent(before)), true);
+  } catch (e) {
+    if (b) { b.disabled = false; b.textContent = 'Charger plus'; }
+  }
+}
+
+// Le lien qui sépare les cas en cours de leurs archives. Les clos ne figurent
+// plus dans la liste courante : ils ne consomment donc plus le quota et un cas
+// actif ne peut plus disparaître de l'écran à cause d'eux.
+function dessinerArchives(data) {
+  const barre = $('#archivesBar');
+  if (!barre) return;
+  barre.textContent = '';
+  if (modeArchives) {
+    const b = texte('button', 'lien', '← Conversations en cours');
+    b.type = 'button';
+    b.onclick = () => { modeArchives = false; retourListe(); };
+    barre.append(b);
+    return;
+  }
+  if (data.archives) {
+    const b = texte('button', 'lien', 'Archives (' + data.archives + ')');
+    b.type = 'button';
+    b.onclick = () => { modeArchives = true; retourListe(); };
+    barre.append(b);
+  }
+}
+
+// Résultats de recherche : même forme que la liste, mais chaque entrée porte un
+// extrait du message qui a fait correspondre — sans extrait, on ne sait pas
+// pourquoi un cas remonte.
+function afficherRecherche(d) {
+  const zone = $('#items'); zone.textContent = '';
+  dessinerArchives({archives: 0});
+  if (!d.conversations.length) {
+    zone.append(texte('div', 'item', 'Rien pour « ' + d.q + ' ».'));
+    return;
+  }
+  zone.append(texte('div', 'resultats', d.conversations.length
+    + (d.conversations.length > 1 ? ' résultats' : ' résultat') + ' pour « ' + d.q + ' »'));
+  for (const c of d.conversations) {
+    const it = texte('div', 'item' + (courant === c.id ? ' actif' : '') + (c.status === 'closed' ? ' ferme' : ''));
+    it.append(texte('div', 'nom', c.name));
+    it.append(texte('div', 'sujet', c.subject || '(sans objet)'));
+    it.append(texte('div', 'apercu', c.extrait || ''));
+    const meta = texte('div', 'meta');
+    if (c.topic) meta.append(etiquette(c.topic));
+    if (c.status === 'closed') meta.append(texte('span', 'badge', 'fermée'));
+    it.append(meta);
+    it.onclick = () => ouvrir(c.id);
+    zone.append(it);
+  }
+}
+
+async function lancerRecherche(q) {
+  try {
+    modeRecherche = true;
+    afficherRecherche(await api('/api/recherche?q=' + encodeURIComponent(q)));
+  } catch (e) { modeRecherche = false; }
+}
+
+async function ouvrir(id) {
+  courant = id; dernierId = 0;
+  document.body.classList.add('mobile-conv');
+  $('#retour').style.display = 'inline-block';
+  $('#creation')?.remove();
+  $('#convEntete').style.display = 'flex';
+  $('#f').style.display = 'flex';
+  fluxEl().textContent = '';
+  await charger(true);
+  allerEnBas();
+  rafraichirListe();
+  // Curseur directement dans la zone d'écriture : on ouvre une conversation
+  // pour répondre, pas pour la relire. Pas de focus si le fil est clos — le
+  // champ est alors masqué et le focus n'aurait nulle part où aller.
+  const corps = $('#corps');
+  if (corps && $('#f').style.display !== 'none') corps.focus();
+}
+
+async function charger(force) {
+  if (!courant) return;
+  try {
+    // `after` : au-delà du premier chargement, on ne demande que les messages
+    // arrivés depuis le dernier affiché. Le serveur renvoie une liste vide
+    // quand il n'y a rien de neuf, et `dernierId` reste alors inchangé.
+    const d = await api('/api/conversations/' + courant + '/messages'
+                        + (dernierId ? '?after=' + dernierId : ''));
+    $('#convTitre').textContent = d.subject || '(sans objet)';
+    $('#convEtq').replaceWith(Object.assign(etiquette(d.topic), {id: 'convEtq'}));
+    $('#convBox').textContent = boites[d.box] || d.box;
+    const statut = $('#convStatut');
+    statut.style.display = d.status === 'closed' ? 'inline' : 'none';
+    statut.textContent = 'close';
+    // Une issue close est definitive : pas de bouton de reouverture, et la zone
+    // de saisie disparait pour l'utilisateur (le serveur refuse de toute facon).
+    $('#f').style.display = d.status === 'closed' ? 'none' : 'flex';
+    const b = $('#fermer');
+    b.style.display = (d.agent && d.status !== 'closed') ? 'inline-block' : 'none';
+    b.textContent = "Clore l'issue";
+    b.onclick = async () => {
+      if (!confirm("Clore cette issue ?\n\nL'utilisateur ne pourra plus écrire dans cette "
+                 + "conversation et elle ne rouvrira pas. Un dernier message lui dira que l'issue est close.")) return;
+      b.disabled = true;
+      try {
+        await api('/api/conversations/' + courant + '/close', {method: 'POST'});
+        // Une issue close sort des conversations actives : laisser son corps
+        // affiché donnait une conversation close encore lisible dans le
+        // panneau, jusqu'au prochain changement de page (signalé le 2026-11-27).
+        retourListe();
+      } catch (e) { alert(e.message); }
+      b.disabled = false;
+    };
+    if (d.agent) $('#convTitre').textContent = (d.name || d.owner) + ' — ' + (d.subject || '(sans objet)');
+
+    const flux = fluxEl();
+    const etaitEnBas = procheBas();
+    const nouveaux = d.messages.filter(m => m.id > dernierId);
+    // `d.messages` vide ne veut plus dire « conversation vide » : au-delà du
+    // premier chargement on ne demande que le delta (`?after`), donc une liste
+    // vide signifie « rien de neuf ». Effacer le flux dans ce cas effaçait la
+    // conversation à chaque battement de 4 s (mesuré le 2026-11-26).
+    if (!d.messages.length) {
+      if (!dernierId && !document.getElementById('vide')) {
+        flux.textContent = '';
+        flux.append(texte('div', '', 'Conversation vide.'));
+        flux.firstChild.id = 'vide';
+      }
+    } else {
+      if (dernierId === 0) flux.textContent = '';
+      const vide = document.getElementById('vide'); if (vide) vide.remove();
+      for (const m of nouveaux) flux.append(bulle(m));
+      if (nouveaux.length && (etaitEnBas || forcerBas)) { allerEnBas(forcerBas); forcerBas = false; }
+    }
+    if (d.messages.length) dernierId = d.messages[d.messages.length - 1].id;
+  } catch (e) {
+    if (e.status === 403 || e.status === 404) { courant = null; retourListe(); }
+  }
+}
+
+async function rafraichirListe() {
+  if (modeRecherche) return;
+  try {
+    afficherFils(await api('/api/conversations' + (modeArchives ? '?archives=1' : '')));
+  } catch (e) {}
+}
+
+function retourListe(versActives) {
+  // Le logo « Bouée » est l'accueil : il ramène toujours aux conversations en
+  // cours, même ouvert depuis les archives. Le bouton « ← Conversations »,
+  // lui, laisse le mode en place (on revient là d'où l'on vient).
+  if (versActives === true) modeArchives = false;
+  courant = null;
+  document.body.classList.remove('mobile-conv');
+  $('#convEntete').style.display = 'none';
+  $('#f').style.display = 'none';
+  $('#creation')?.remove();
+  fluxEl().textContent = '';
+  fluxEl().append(Object.assign(texte('div', '', 'Choisis une conversation.'), {id: 'vide'}));
+  rafraichirListe();
+}
+
+function ecranCreation() {
+  courant = null;
+  document.body.classList.add('mobile-conv');
+  $('#liste').style.display = '';
+  $('#convEntete').style.display = 'none';
+  $('#f').style.display = 'none';
+  fluxEl().textContent = '';
+  fluxEl().append(texte('div', '', 'Remplis le formulaire à droite.'));
+  const box = document.createElement('div'); box.id = 'creation';
+
+  const h = texte('h2', '', 'Nouveau sujet');
+  const d1 = texte('div', '');
+  d1.append(texte('label', '', 'Guichet'));
+  const selBox = document.createElement('select'); selBox.id = 'newBox';
+  for (const [id, label] of Object.entries(boites)) {
+    const o = document.createElement('option'); o.value = id; o.textContent = label; selBox.append(o);
+  }
+  d1.append(selBox);
+
+  const d2 = texte('div', '');
+  d2.append(texte('label', '', 'Nature'));
+  const selEtq = document.createElement('select'); selEtq.id = 'newEtq';
+  for (const [id, label] of Object.entries(etiquettes)) {
+    const o = document.createElement('option'); o.value = id; o.textContent = label; selEtq.append(o);
+  }
+  d2.append(selEtq);
+
+  const rangee = texte('div', 'rangee'); rangee.append(d1, d2);
+
+  const d3 = texte('div', '');
+  d3.append(texte('label', '', 'Objet (facultatif — la première ligne du message sinon)'));
+  const sujet = document.createElement('input'); sujet.id = 'newSujet';
+  sujet.maxLength = 120; sujet.placeholder = 'Ex. : l\'épisode 4 ne se lit pas';
+  d3.append(sujet);
+
+  const d4 = texte('div', '');
+  d4.append(texte('label', '', 'Message'));
+  const corps = document.createElement('textarea'); corps.id = 'newCorps';
+  corps.maxLength = 4000; corps.placeholder = 'Décris le problème en quelques lignes…';
+  d4.append(corps);
+
+  const actions = texte('div', 'actions');
+  const envoyer = texte('button', 'primary', 'Ouvrir la conversation'); envoyer.type = 'button';
+  const annuler = texte('button', 'lien', 'Annuler'); annuler.type = 'button';
+  annuler.onclick = retourListe;
+  envoyer.onclick = async () => {
+    envoyer.disabled = true;
+    try {
+      const r = await api('/api/conversations', {method: 'POST', body: JSON.stringify({
+        box: selBox.value, topic: selEtq.value, subject: sujet.value, body: corps.value })});
+      $('#creation').remove();
+      await ouvrir(r.id);
+      allerEnBas();
+    } catch (e) {
+      // 503 = écriture non vérifiée : le serveur refuse d'accuser réception.
+      const m = texte('div', 'message err', e.status === 503
+        ? 'Service momentanément indisponible — réessaie dans un instant.'
+        : e.message);
+      m.style.color = '#fca5a5'; m.style.fontSize = '.85rem';
+      box.append(m); envoyer.disabled = false;
+    }
+  };
+  actions.append(envoyer, annuler);
+
+  box.append(h, rangee, d3, d4, actions);
+  $('#conv').append(box);
+}
+
+$('#home').onclick = () => retourListe(true);
+async function chargerAnnonces() {
+  const zone = $('#bandeau');
+  try {
+    const d = await api('/api/annonces');
+    const visibles = (d.annonces || []).filter(a => !a.vue);
+    zone.textContent = '';
+    zone.style.display = visibles.length ? 'flex' : 'none';
+    for (const a of visibles) {
+      const ann = texte('div', 'ann');
+      const txt = texte('div', 'txt');
+      txt.append(texte('b', '', a.title), texte('p', '', a.body));
+      const actions = texte('div', 'actions');
+      const vu = texte('button', 'doux', "J'ai compris"); vu.type = 'button';
+      vu.onclick = async () => {
+        vu.disabled = true;
+        try { await api('/api/annonces/' + a.id + '/vue', {method: 'POST'}); await chargerAnnonces(); }
+        catch (e) { vu.disabled = false; }
+      };
+      const repondre = texte('button', 'doux', 'Poser une question'); repondre.type = 'button';
+      repondre.onclick = () => {
+        ecranCreation();
+        // pré-remplissage : on répond à propos de cette annonce, pas dans l'annonce
+        setTimeout(() => {
+          const suj = document.querySelector('#newSujet'), cor = document.querySelector('#newCorps');
+          if (suj && cor) {
+            suj.value = a.title.slice(0, 120);
+            cor.value = 'À propos de l\'annonce « ' + a.title + ' » :\n\n';
+            cor.focus();
+          }
+        }, 50);
+      };
+      actions.append(vu, repondre);
+      ann.append(txt, actions);
+      zone.append(ann);
+    }
+  } catch (e) { zone.style.display = 'none'; }
+}
+
+$('#nouveau').onclick = () => ecranCreation();
+$('#retour').onclick = retourListe;
+
+$('#f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const corps = $('#corps'), btn = $('#envoyer');
+  const val = corps.value.trim();
+  if (!val || !courant) return;
+  btn.disabled = true;
+  try {
+    await api('/api/conversations/' + courant + '/messages',
+      {method: 'POST', body: JSON.stringify({body: val})});
+    corps.value = '';
+    autoHauteur(corps);
+    forcerBas = true;
+    await charger();
+    rafraichirListe();
+  } catch (err) { alert(err.message); }
+  btn.disabled = false; corps.focus();
+});
+
+// Le champ grandit avec le texte, jusqu'au plafond CSS.
+function autoHauteur(t) {
+  t.style.height = 'auto';
+  t.style.height = Math.min(t.scrollHeight, Math.round(innerHeight * 0.26)) + 'px';
+}
+$('#corps').addEventListener('input', (e) => autoHauteur(e.target));
+
+// Molette au-dessus du champ : si le champ n'a rien à défiler, on fait défiler
+// la conversation. Constaté le 2026-11-26 : au-dessus de la zone de saisie, la
+// molette ne faisait rien et le fil semblait bloqué pendant la rédaction.
+$('#corps').addEventListener('wheel', (e) => {
+  const t = e.currentTarget;
+  if (t.scrollHeight <= t.clientHeight + 1) {
+    fluxEl().scrollTop += e.deltaY;
+    e.preventDefault();
+  }
+}, {passive: false});
+
+$('#corps').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#f').requestSubmit(); }
+});
+
+function dessinerFiltres(presentes) {
+  const z = $('#filtres'); z.textContent = '';
+  const dispo = presentes ? [...presentes] : Object.keys(etiquettes);
+  z.style.display = dispo.length > 1 ? 'flex' : 'none';   // un seul type = pas de filtre
+  if (dispo.length <= 1) return;
+  const tous = texte('button', 'puce' + (filtre ? '' : ' on'), 'Tout'); tous.type = 'button';
+  tous.onclick = () => { filtre = null; rafraichirListe(); };
+  z.append(tous);
+  for (const id of dispo) {
+    const b = texte('button', 'puce' + (filtre === id ? ' on' : ''), etiquettes[id] || id);
+    b.type = 'button';
+    b.onclick = () => { filtre = (filtre === id ? null : id); rafraichirListe(); };
+    z.append(b);
+  }
+}
+
+(async () => {
+  moi = await api('/api/me');
+  // Le nom du service se règle par BOUEE_TITRE : une installation n'appelle pas
+  // forcément son support « Bouée ».
+  if (moi.titre) {
+    document.title = moi.titre;
+    const h = document.querySelector('#home h1'); if (h) h.textContent = moi.titre;
+  }
+  boites = Object.fromEntries((moi.boxes || []).map(b => [b.id, b.label]));
+  etiquettes = Object.fromEntries((moi.topics || []).map(t => [t.id, t.label]));
+  $('#qui').textContent = (moi.name || moi.user) + (moi.agent ? ' · S.A.V.' : '');
+  if (moi.agent) { $('#config').style.display = 'inline-block';
+                   $('#messages').style.display = 'inline-block'; }
+  await rafraichirListe();          // afficherFils dessine le filtre selon les conversations
+  document.body.classList.add('mobile-conv');
+  // ?conv=<id> permet d'ouvrir directement une conversation : c'est ce que la
+  // cloche des tableaux de bord utilise pour amener au bon message.
+  const voulu = parseInt(new URLSearchParams(location.search).get('conv') || '', 10);
+  const listeConvs = (await api('/api/conversations')).conversations || [];
+  const cible = (voulu && listeConvs.find(c => c.id === voulu)) || listeConvs[0];
+  if (cible) await ouvrir(cible.id);
+  else { document.body.classList.remove('mobile-conv'); $('#vide').textContent = 'Aucune conversation — ouvre un sujet avec « + Nouveau sujet ».'; }
+  await chargerAnnonces();
+  // Recherche : 250 ms après la dernière frappe, et retour à la liste dès que
+  // le champ repasse sous deux caractères.
+  $('#recherche').addEventListener('input', (e) => {
+    clearTimeout(minuteurRecherche);
+    const q = e.target.value.trim();
+    minuteurRecherche = setTimeout(() => {
+      if (q.length < 2) { modeRecherche = false; rafraichirListe(); return; }
+      lancerRecherche(q);
+    }, 250);
+  });
+  $('#recherche').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.target.value = ''; modeRecherche = false; rafraichirListe(); }
+  });
+
+  setInterval(chargerAnnonces, 60000);   // une annonce publiée en cours de session apparaît
+  setInterval(async () => { await charger(); await rafraichirListe(); }, 4000);
+})();
+
+// ---- choix de la langue ---------------------------------------------------
+// La préférence est enregistrée côté serveur (elle sert aussi à écrire les mails
+// dans la bonne langue) et doublée d'un cookie posé par i18n.js. Le sélecteur
+// reste caché tant que l'instance ne propose qu'une langue.
+const NOMS_LANGUES = {fr: 'Français', de: 'Deutsch', it: 'Italiano', en: 'English'};
+const btnLangue = document.getElementById('langue');
+
+function fermerPanneauLangue() {
+  const p = document.querySelector('.panneau-langue');
+  if (p) p.remove();
+}
+
+btnLangue.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (document.querySelector('.panneau-langue')) { fermerPanneauLangue(); return; }
+  const panneau = document.createElement('div');
+  panneau.className = 'panneau-langue';
+  // Sous le bouton, pas au bord de l'écran : `fixed` + coordonnées du bouton,
+  // parce que l'en-tête peut défiler sans emporter le menu.
+  const r = btnLangue.getBoundingClientRect();
+  panneau.style.top = (r.bottom + 6) + 'px';
+  panneau.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 168)) + 'px';
+  for (const code of ((window.i18n && window.i18n.langues) || [])) {
+    const b = document.createElement('button');
+    b.textContent = NOMS_LANGUES[code] || code;
+    if (window.i18n && code === window.i18n.langue) b.setAttribute('aria-current', 'true');
+    b.onclick = async () => {
+      fermerPanneauLangue();
+      try {
+        await fetch('/api/preferences', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({langue: code}),
+        });
+      } catch (err) { /* le cookie suffit pour cette visite */ }
+      if (window.i18n) await window.i18n.choisir(code);
+    };
+    panneau.append(b);
+  }
+  document.body.append(panneau);
+});
+
+document.addEventListener('click', fermerPanneauLangue);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerPanneauLangue(); });
+
+// Les langues ne sont connues qu'après le premier appel de i18n : on interroge
+// l'API de la page, qui la renvoie déjà.
+fetch('/api/me', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(me => {
+  if (me && Array.isArray(me.langues) && me.langues.length > 1) btnLangue.style.display = '';
+}).catch(() => {});
+</script>
+</body>
+</html>

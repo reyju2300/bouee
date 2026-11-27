@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bouée — paramètres du S.A.V.</title>
+<style>
+  :root{--bg:#1c1c1e;--card:#2c2c2e;--line:#3a3a3c;--text:#f5f5f7;--muted:#a1a1a6;--blue:#0a84ff;--input:#111}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{padding:.9rem 1.1rem;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.6rem}
+  header h1{font-size:1rem;margin:0;font-weight:600}
+  /* Le logo ramene a la liste : meme geste que sur la page principale. */
+  header a.home{display:flex;align-items:center;gap:.55rem;color:inherit;text-decoration:none;
+                padding:.2rem .35rem;margin:-.2rem -.35rem;border-radius:.5rem}
+  header a.home:hover{background:#ffffff10}
+  header a.home:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  header .logo{display:block}
+  header a.retour{color:var(--muted);text-decoration:none;font-size:.82rem;margin-left:auto}
+  header a.retour:hover{color:var(--text)}
+  main{max-width:44rem;margin:0 auto;padding:1.4rem 1.1rem 3rem}
+  section{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:1.1rem;margin-bottom:1rem}
+  h2{font-size:.92rem;margin:0 0 .2rem}
+  .aide{color:var(--muted);font-size:.8rem;margin:.1rem 0 .9rem}
+  label{display:block;font-size:.82rem;color:var(--muted);margin:.9rem 0 .25rem}
+  input[type=text],input[type=number],input:not([type]),textarea,select{width:100%;padding:.6rem;
+    border-radius:.6rem;border:1px solid var(--line);background:var(--input);
+    color:var(--text);font:inherit}
+  textarea{height:6rem;resize:vertical}
+  input[type=number]{max-width:9rem}
+  /* Un `select` garde son style natif (fond clair) tant qu'on ne le déclare pas. */
+  select{max-width:34rem;appearance:none;cursor:pointer}
+  select:focus,input:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px}
+  .ligne{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:1rem}
+  button{padding:.6rem 1.1rem;border:0;border-radius:.6rem;background:var(--blue);color:#fff;
+         font:inherit;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.5}
+  button.secondaire{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
+  .stats{display:flex;gap:1.4rem;flex-wrap:wrap}
+  .stat b{display:block;font-size:1.3rem}
+  .stat span{color:var(--muted);font-size:.75rem}
+  .message{margin-top:.8rem;font-size:.85rem;min-height:1.2rem}
+  .message.ok{color:#6ee7b7}
+  .message.err{color:#fca5a5}
+  .action-ponctuelle{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
+  .action-ponctuelle .aide{margin:.5rem 0 0}
+  /* Rouge : l'action ferme des conversations, ce n'est pas un enregistrement. */
+  button.danger{background:#e5484d;color:#fff}
+  button.danger:hover{background:#c93c40}
+  button.danger:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .bascule{display:flex;align-items:center;gap:.6rem;margin-top:.9rem}
+  .bascule input{width:1.1rem;height:1.1rem;accent-color:var(--blue)}
+  .refus{padding:2rem;text-align:center;color:var(--muted)}
+  /* Un groupe rassemble ce qui ne prend effet qu'après « Enregistrer » : les
+     sections y perdent leur carte propre, sinon on ne voit pas qu'elles vont
+     ensemble. */
+  .groupe{background:var(--card);border:1px solid var(--line);border-radius:.8rem;
+    padding:1.1rem;margin-bottom:1rem}
+  .groupe section{background:transparent;border:0;padding:0;margin:0 0 1.1rem}
+  .titre-groupe{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--muted);margin:0 0 .9rem;font-weight:600}
+  .groupe-pied{margin-top:.4rem;padding-top:1rem;border-top:1px solid var(--line);
+    display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
+  .badge{display:inline-block;font-size:.66rem;font-weight:500;padding:.1rem .45rem;
+    border-radius:999px;border:1px solid var(--line);color:var(--muted);
+    margin-left:.45rem;vertical-align:middle;text-transform:none;letter-spacing:0}
+  .badge.auto{border-color:#2f6fd0;color:#8ab4f8}
+  .code-langue{display:inline-block;margin-left:.35rem;padding:.02rem .3rem;
+    border:1px solid var(--line);border-radius:4px;font-size:.65rem;
+    color:var(--muted);letter-spacing:.04em}
+  .onglets{display:flex;gap:.3rem;margin:.2rem 0 .6rem;flex-wrap:wrap}
+  .onglet{background:none;border:1px solid var(--line);color:var(--muted);
+    padding:.25rem .6rem;border-radius:6px;font:inherit;font-size:.75rem;
+    cursor:pointer;letter-spacing:.03em}
+  .onglet.actif{border-color:#2f6fd0;color:#8ab4f8;background:rgba(47,111,208,.12)}
+  .sous-titre{font-size:.82rem;color:var(--text);margin:1.3rem 0 .4rem;
+    padding-top:.9rem;border-top:1px solid var(--line);font-weight:600}
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <a class="home" href="/" title="Toutes les conversations" aria-label="Retour aux conversations">
+    <svg class="logo" viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96"
+              stroke-dasharray="8 60" opacity="0.55"/>
+      <g fill="#eef4fa"><rect x="208" y="12" width="96" height="96" rx="10"/>
+      <rect x="208" y="404" width="96" height="96" rx="10"/>
+      <rect x="12" y="208" width="96" height="96" rx="10"/>
+      <rect x="404" y="208" width="96" height="96" rx="10"/></g>
+    </svg>
+    <h1>Bouée — Paramètres</h1>
+  </a>
+  <a class="retour" href="/">← Conversations</a>
+</header>
+<style>
+  .etiquettes{display:flex;flex-direction:column;gap:.3rem;margin:.4rem 0 .8rem}
+  .etq{display:flex;align-items:center;gap:.5rem;font-size:.86rem}
+  .etq span:first-child{flex:1 1 auto}
+  .etq .usages{color:#8a8a8e;font-size:.72rem;margin-left:.4rem}
+  .etq button{flex:0 0 auto;width:auto;padding:.22rem .6rem;font-size:.74rem}
+  .etq.ajout{margin-top:.2rem}
+  .etq.ajout input{flex:1 1 auto}
+  #agent-jeton textarea{width:100%;font-family:ui-monospace,monospace;font-size:.8rem;
+    padding:.5rem;border-radius:6px;border:1px solid var(--line);background:var(--input);color:#eef4fa}
+  .etq input[type=checkbox]{flex:0 0 auto;width:auto}
+  .agent-form{border:1px solid var(--line);border-radius:8px;padding:.9rem;margin-top:.6rem}
+  .agent-form .champ{margin:.55rem 0}
+  .agent-form .champ > span{display:block;font-size:.78rem;color:#a8a8ae;margin-bottom:.3rem}
+  .agent-form label.inline{display:flex;align-items:center;gap:.45rem;font-size:.85rem;margin:0}
+  .agent-form label.inline input{width:auto;flex:0 0 auto;margin:0}
+  .agent-form > button{margin-top:.5rem}
+  .cases{display:flex;flex-wrap:wrap;gap:.35rem}
+  .cases label{display:flex;align-items:center;gap:.3rem;font-size:.78rem;margin:0;
+    padding:.25rem .6rem;border-radius:999px;border:1px solid var(--line);background:var(--input);cursor:pointer}
+  .cases input{width:auto;flex:0 0 auto;margin:0}
+  .cases label:has(input:checked){border-color:#3b82f6;background:#16233a}
+</style>
+<main id="zone">
+  <div class="refus">Chargement…</div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({headers: {'Content-Type': 'application/json'}}, opts));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || ('erreur ' + r.status)), {status: r.status});
+  return j;
+}
+
+function dire(txt, ok = true) {
+  const m = $('#message'); if (!m) return;
+  m.textContent = txt; m.className = 'message ' + (ok ? 'ok' : 'err');
+}
+
+async function recharger() {
+  try { dessiner(await api('/api/config')); } catch (e) { alert(e.message); }
+}
+
+// Bilan du dernier import d'étiquettes. `recharger()` reconstruit toute la page :
+// un texte écrit dans le DOM disparaît aussitôt, et une variable déclarée dans
+// `dessiner()` repart à zéro à chaque appel. Elle vit donc ici, au niveau du
+// script (constaté le 2026-11-27).
+let bilanImport = null;
+
+function dessiner(d) {
+  const zone = $('#zone'); zone.textContent = '';
+  const reg = Object.fromEntries(d.reglages.map(r => [r.cle, r]));
+
+  // --- statistiques
+  const s = document.createElement('section');
+  const h2 = document.createElement('h2'); h2.textContent = 'État';
+  const st = document.createElement('div'); st.className = 'stats';
+  for (const [cle, libelle] of [['ouvertes','cas ouverts'], ['sans_reponse','sans réponse'],
+                                ['fermees','clos'], ['messages','messages']]) {
+    const box = document.createElement('div'); box.className = 'stat';
+    const b = document.createElement('b'); b.textContent = d.stats[cle];
+    const sp = document.createElement('span'); sp.textContent = libelle;
+    box.append(b, sp); st.append(box);
+  }
+  s.append(h2, st);
+
+  // --- accusé
+  const sec = document.createElement('section');
+  const t = document.createElement('h2'); t.textContent = 'Accusé de réception';
+  const aide = document.createElement('p'); aide.className = 'aide';
+  aide.textContent = "Envoyé une seule fois, à l'ouverture du cas — jamais dans la suite de la discussion. " +
+    "Il est marqué « automatique » et ne compte pas comme une réponse du S.A.V.";
+  const bascule = document.createElement('div'); bascule.className = 'bascule';
+  const caseEl = document.createElement('input'); caseEl.type = 'checkbox'; caseEl.id = 'accuse_actif';
+  caseEl.checked = reg.accuse_actif.valeur === '1';
+  const lab = document.createElement('label'); lab.htmlFor = 'accuse_actif';
+  lab.style.margin = '0'; lab.textContent = "Envoyer l'accusé à l'ouverture d'un cas";
+  bascule.append(caseEl, lab);
+
+  const labD = document.createElement('label');
+  labD.textContent = "Délai avant apparition (secondes) — 0 = immédiat";
+  const nbD = document.createElement('input'); nbD.type = 'number'; nbD.id = 'accuse_delai_s';
+  nbD.min = 0; nbD.max = 300; nbD.value = (reg.accuse_delai_s || {valeur: '5'}).valeur;
+  sec.append(t, aide, bascule, labD, nbD);
+
+  // --- clôture
+  const sec2 = document.createElement('section');
+  const t2 = document.createElement('h2'); t2.textContent = 'Clôture automatique';
+  const aide2 = document.createElement('p'); aide2.className = 'aide';
+  aide2.textContent = "Un cas inactif depuis ce délai est clos. Une conversation dont le dernier message " +
+    "vient de l'utilisateur n'est jamais close : ce serait effacer une demande sans réponse.";
+  const labH = document.createElement('label'); labH.textContent = 'Délai (jours, 0 = jamais)';
+  const nb = document.createElement('input'); nb.type = 'number'; nb.id = 'cloture_auto_jours';
+  nb.min = 0; nb.max = 365; nb.value = reg.cloture_auto_jours.valeur;
+  const aide3 = document.createElement('p'); aide3.className = 'aide';
+  aide3.textContent = "Envoyé à l'utilisateur au moment où l'issue est close, et marqué comme automatique.";
+  const ligne = document.createElement('div'); ligne.className = 'ligne';
+  const btn = document.createElement('button'); btn.textContent = 'Enregistrer';
+  ligne.append(btn);
+
+  // Action ponctuelle, volontairement séparée de l'enregistrement : elle ne
+  // sauvegarde rien, elle déclenche tout de suite la clôture avec le délai
+  // déjà enregistré. Mélangée au bouton Enregistrer, elle se lisait comme une
+  // seconde étape de sauvegarde — d'où la confusion (signalée le 2026-11-26).
+  const blocAction = document.createElement('div');
+  blocAction.className = 'action-ponctuelle';
+  const btnCloture = document.createElement('button'); btnCloture.className = 'danger';
+  btnCloture.textContent = 'Lancer la clôture maintenant';
+  const aideAct = document.createElement('p'); aideAct.className = 'aide';
+  aideAct.textContent = "Déclenche tout de suite la clôture avec le délai enregistré, sans attendre "
+    + "le passage automatique (toutes les 15 minutes). Utile après avoir changé le délai.";
+  blocAction.append(btnCloture, aideAct);
+  sec2.append(t2, aide2, labH, nb, aide3);
+
+  const msg = document.createElement('div'); msg.id = 'message'; msg.className = 'message';
+
+
+  // `modifie` ne colore plus rien : il sert seulement à prévenir, au moment du
+  // clic, que le délai affiché n'est pas celui que le serveur connaît.
+  let modifie = false;
+  for (const el of [caseEl, nbD, nb]) {
+    el.addEventListener('input', () => { modifie = true; });
+    el.addEventListener('change', () => { modifie = true; });
+  }
+
+  // Action ponctuelle : elle ne s'enregistre pas, elle s'exécute. D'où une
+  // section à part, hors du groupe des réglages.
+  const secAction = document.createElement('section');
+  const hAction = document.createElement('h2');
+  hAction.textContent = 'Action immédiate';
+  const badgeAction = document.createElement('span');
+  badgeAction.className = 'badge auto'; badgeAction.textContent = 'effet immédiat';
+  hAction.append(badgeAction);
+  secAction.append(hAction, blocAction);
+
+  // --- etiquettes (parametre d'usage, edite ici et non plus dans le YAML)
+  const secEtq = document.createElement('section');
+  const hEtq = document.createElement('h2'); hEtq.textContent = 'Étiquettes';
+  const badgeEtq = document.createElement('span');
+  badgeEtq.className = 'badge auto'; badgeEtq.textContent = 'effet immédiat';
+  hEtq.append(badgeEtq);
+  const aEtq = document.createElement('p'); aEtq.className = 'aide';
+  aEtq.textContent = "Liste fermée : c'est ce qui la rend comptable et filtrable. " +
+    "Une étiquette encore utilisée par un cas ne peut pas être supprimée — " +
+    "l'historique ne change pas d'étiquette dans le dos.";
+  const liste = document.createElement('div'); liste.className = 'etiquettes';
+  for (const t of (d.etiquettes || [])) {
+    const l = document.createElement('div'); l.className = 'etq';
+    const sp = document.createElement('span'); sp.textContent = t.label;
+    // Deux compteurs distincts : les additionner sous « cas » affichait 14 pour
+    // une étiquette portée par 2 cas et 12 messages (vu le 2026-11-27).
+    if (t.cas || t.messages) {
+      const u = document.createElement('span'); u.className = 'usages';
+      const parties = [];
+      if (t.cas) parties.push(t.cas + ' cas');
+      if (t.messages) parties.push(t.messages + ' message' + (t.messages > 1 ? 's' : ''));
+      u.textContent = parties.join(' · ');
+      sp.append(u);
+    }
+    const bRen = document.createElement('button'); bRen.className = 'lien'; bRen.textContent = 'renommer';
+    bRen.onclick = async () => {
+      const v = prompt('Nouveau libellé', t.label);
+      if (!v || v.trim().length < 2 || v.trim() === t.label) return;
+      try { await api('/api/topics/' + encodeURIComponent(t.id),
+                      {method: 'POST', body: JSON.stringify({label: v.trim()})}); recharger(); }
+      catch (e) { alert(e.message); }
+    };
+    const bSup = document.createElement('button'); bSup.className = 'lien'; bSup.textContent = 'supprimer';
+    bSup.onclick = async () => {
+      if (!confirm('Supprimer « ' + t.label + ' » ?')) return;
+      try { await api('/api/topics/' + encodeURIComponent(t.id) + '/supprimer', {method: 'POST'}); recharger(); }
+      catch (e) { alert(e.message); }
+    };
+    l.append(sp, bRen, bSup);
+    liste.append(l);
+  }
+  const ajout = document.createElement('div'); ajout.className = 'etq ajout';
+  const inp = document.createElement('input'); inp.placeholder = 'Nouvelle étiquette (ex. Imprimante)';
+  inp.maxLength = 60;
+  const bAdd = document.createElement('button'); bAdd.className = 'primary'; bAdd.textContent = 'Ajouter';
+  bAdd.onclick = async () => {
+    const v = inp.value.trim(); if (v.length < 2) return;
+    try { await api('/api/topics', {method: 'POST', body: JSON.stringify({label: v})}); recharger(); }
+    catch (e) { alert(e.message); }
+  };
+  ajout.append(inp, bAdd);
+
+  // Import d'un jeu d'étiquettes. Utile pour partager une liste entre deux
+  // installations, ou pour repartir d'un fichier versionné. Les étiquettes
+  // déjà présentes sont ignorées côté serveur : jamais de renommage surprise.
+  const importZone = document.createElement('div'); importZone.className = 'etq ajout';
+  const fichier = document.createElement('input');
+  fichier.type = 'file'; fichier.accept = '.json,application/json';
+  fichier.id = 'topics-fichier'; fichier.style.display = 'none';
+  const bImp = document.createElement('button'); bImp.className = 'secondaire';
+  bImp.textContent = 'Importer un JSON';
+  // L'export produit exactement le format que l'import accepte : il sert de
+  // modèle à qui veut écrire son fichier à la main.
+  const bExp = document.createElement('button'); bExp.className = 'secondaire';
+  bExp.textContent = 'Exporter';
+  bExp.title = 'Télécharge la liste au format d\'import';
+  bExp.onclick = () => { window.location.href = '/api/topics/exporter'; };
+  const aideImp = document.createElement('span'); aideImp.className = 'usages';
+  aideImp.textContent = 'liste de libellés, ou objets {id, label}';
+  const statutImp = document.createElement('span'); statutImp.className = 'usages';
+  statutImp.id = 'statut-import';
+  if (bilanImport) {
+    statutImp.textContent = bilanImport.texte;
+    statutImp.style.color = bilanImport.couleur;
+  }
+  bImp.onclick = () => fichier.click();
+  fichier.onchange = async () => {
+    const f = fichier.files[0];
+    if (!f) return;
+    try {
+      const brut = JSON.parse(await f.text());
+      const r = await api('/api/topics/importer', {method: 'POST', body: JSON.stringify(brut)});
+      const bilan = `${r.ajoutees.length} ajoutée(s), ${r.ignorees.length} ignorée(s)`
+        + (r.invalides.length ? `, ${r.invalides.length} invalide(s)` : '');
+      bilanImport = {texte: bilan, couleur: r.ajoutees.length ? '#63b76a'
+        : (r.invalides.length ? '#e5726d' : '#8a8a8e')};
+      recharger();
+    } catch (e) {
+      alert('Import impossible : ' + e.message);
+    }
+    fichier.value = '';
+  };
+  importZone.append(bImp, bExp, aideImp, statutImp, fichier);
+  secEtq.append(hEtq, aEtq, liste, ajout, importZone);
+
+  // --- notifications par mail
+  const secMail = document.createElement('section');
+  const tM = document.createElement('h2'); tM.textContent = 'Notifications par mail';
+  const aideM = document.createElement('p'); aideM.className = 'aide';
+  aideM.textContent = "Prévenir l'utilisateur quand le S.A.V. répond. Désactivé par défaut. "
+    + "En contenu « complet », le texte du message quitte le NAS en clair — à n'activer "
+    + "qu'en connaissance de cause. Le mode simulation écrit le mail dans le journal sans l'envoyer.";
+
+  // Textes personnalisables : six textes, un champ par langue proposée. Ils sont
+  // présentés en onglets — un seul jeu visible à la fois, sinon la page
+  // deviendrait un mur de vingt-quatre zones de texte.
+  const TEXTES = [
+    ['accuse_texte', "Texte de l'accusé de réception", '', 2],
+    ['cloture_texte', 'Message envoyé à la clôture', '', 2],
+    ['mail_texte_reponse', 'Introduction quand le S.A.V. répond',
+     'Variables disponibles : {sujet} et {lien}', 2],
+    ['mail_texte_cloture', 'Introduction du mail de clôture', '', 2],
+    ['mail_texte_resume', 'Phrase du résumé (contenu = resume)', '', 2],
+    ['mail_signature', 'Signature (facultative)', 'Ajoutée avant le lien.', 2],
+  ];
+  const LANGUES_INSTANCE = (d.langues && d.langues.length) ? d.langues : ['fr'];
+  const defautsTexte = d.defauts || {};
+  const champsTexte = {};
+  const blocs = [];
+  const hTexte = document.createElement('h3');
+  hTexte.textContent = 'Textes des mails';
+  hTexte.className = 'sous-titre';
+  blocs.push(hTexte);
+
+  function champTexte(base, libelle, aide, lignes, code, avecLangue) {
+    const cle = base + '_' + code;
+    const lab = document.createElement('label');
+    lab.textContent = libelle;
+    if (avecLangue) {
+      // Le code de langue dans un élément à part : collé au libellé, il
+      // empêcherait sa traduction (« … — DE » n'est la clé de rien).
+      const badge = document.createElement('span');
+      badge.className = 'code-langue';
+      badge.textContent = code.toUpperCase();
+      lab.append(' ', badge);
+    }
+    const zone = document.createElement('textarea');
+    zone.id = cle; zone.rows = lignes; zone.maxLength = 500;
+    // Pré-rempli avec le texte intégré de cette langue : on voit ce qui partira,
+    // on peut le corriger d'un mot, et la signature se change seule. Vider le
+    // champ revient à « utilise le texte intégré ».
+    const defaut = (defautsTexte[base] || {})[code] || '';
+    zone.value = (reg[cle] || {valeur: ''}).valeur || defaut;
+    zone.placeholder = defaut;
+    zone.addEventListener('input', () => { modifie = true; });
+    champsTexte[cle] = zone;
+    return [lab, zone].concat(aide ? [Object.assign(document.createElement('p'),
+      {className: 'aide', textContent: aide, style: 'margin:.1rem 0 0'})] : []);
+  }
+
+  if (LANGUES_INSTANCE.length > 1) {
+    const barre = document.createElement('div'); barre.className = 'onglets';
+    const vues = {};
+    const activer = (code) => {
+      for (const c of LANGUES_INSTANCE) vues[c].style.display = (c === code) ? '' : 'none';
+      barre.querySelectorAll('.onglet').forEach(x =>
+        x.classList.toggle('actif', x.dataset.langue === code));
+    };
+    for (const code of LANGUES_INSTANCE) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'onglet'; b.dataset.langue = code;
+      b.textContent = code.toUpperCase();
+      b.onclick = () => activer(code);
+      barre.append(b);
+    }
+    blocs.push(barre);
+    for (const code of LANGUES_INSTANCE) {
+      const vue = document.createElement('div');
+      vue.className = 'vue-langue';
+      for (const [base, libelle, aide, lignes] of TEXTES) {
+        vue.append(...champTexte(base, libelle, aide, lignes, code, true));
+      }
+      vues[code] = vue;
+      blocs.push(vue);
+    }
+    // On affiche la langue de l'administrateur en premier : c'est celle qu'il
+    // écrira le plus souvent.
+    // `window.i18n` peut manquer : script non servi, blocage, vieux cache. La
+    // page doit alors fonctionner en français, pas afficher une erreur.
+    const langueUi = (window.i18n && window.i18n.langue) || 'fr';
+    const depart = LANGUES_INSTANCE.includes(langueUi) ? langueUi : LANGUES_INSTANCE[0];
+    activer(depart);
+  } else {
+    const code = LANGUES_INSTANCE[0];
+    for (const [base, libelle, aide, lignes] of TEXTES) {
+      blocs.push(...champTexte(base, libelle, aide, lignes, code, false));
+    }
+  }
+
+  const basculeM = document.createElement('div'); basculeM.className = 'bascule';
+  const mailActif = document.createElement('input'); mailActif.type = 'checkbox'; mailActif.id = 'mail_actif';
+  mailActif.checked = reg.mail_actif.valeur === '1';
+  const labMail = document.createElement('label'); labMail.htmlFor = 'mail_actif';
+  labMail.style.margin = '0'; labMail.textContent = 'Envoyer un mail quand le S.A.V. répond';
+  basculeM.append(mailActif, labMail);
+
+  const labCont = document.createElement('label'); labCont.textContent = 'Contenu du mail';
+  const selCont = document.createElement('select'); selCont.id = 'mail_contenu';
+  for (const [v, t] of [['resume', 'Résumé — « un message vous attend » + lien'],
+                        ['complet', 'Complet — le texte réel du message']]) {
+    const o = document.createElement('option'); o.value = v; o.textContent = t;
+    if (reg.mail_contenu.valeur === v) o.selected = true;
+    selCont.append(o);
+  }
+
+  const labQuand = document.createElement('label'); labQuand.textContent = 'Quand';
+  const selQuand = document.createElement('select'); selQuand.id = 'mail_quand';
+  for (const [v, t] of [['tout', 'À chaque réponse du S.A.V.'],
+                        ['premiere_cloture', 'Seulement la première réponse et la clôture'],
+                        ['jamais', 'Jamais']]) {
+    const o = document.createElement('option'); o.value = v; o.textContent = t;
+    if (reg.mail_quand.valeur === v) o.selected = true;
+    selQuand.append(o);
+  }
+
+  const basculeS = document.createElement('div'); basculeS.className = 'bascule';
+  const mailSim = document.createElement('input'); mailSim.type = 'checkbox'; mailSim.id = 'mail_simulation';
+  mailSim.checked = reg.mail_simulation.valeur === '1';
+  const labSim = document.createElement('label'); labSim.htmlFor = 'mail_simulation';
+  labSim.style.margin = '0'; labSim.textContent = 'Mode simulation : écrire dans le journal sans envoyer';
+  basculeS.append(mailSim, labSim);
+
+  secMail.append(tM, aideM, basculeM, labCont, selCont, labQuand, selQuand,
+                 ...blocs, basculeS);
+
+  const groupe = document.createElement('div'); groupe.className = 'groupe';
+  const titreGroupe = document.createElement('h2'); titreGroupe.className = 'titre-groupe';
+  titreGroupe.textContent = 'Réglages — ne prennent effet qu\'après « Enregistrer »';
+  const pied = document.createElement('div'); pied.className = 'groupe-pied';
+  pied.append(btn, msg);
+  groupe.append(titreGroupe, sec, sec2, secMail, pied);
+
+  zone.append(s, groupe, secAction, secEtq);
+
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const r = await api('/api/config', {method: 'POST', body: JSON.stringify({
+        accuse_actif: caseEl.checked,
+        accuse_delai_s: nbD.value, cloture_auto_jours: nb.value,
+        mail_actif: mailActif.checked, mail_contenu: selCont.value,
+        mail_quand: selQuand.value, mail_simulation: mailSim.checked,
+        ...Object.fromEntries(Object.entries(champsTexte).map(([k, z]) => [k, z.value])),
+      })});
+      modifie = false;
+      dire('Réglages enregistrés. Ils prennent effet au message suivant, sans redémarrage.');
+      const s2 = document.querySelector('.stats'); if (s2) s2.replaceWith(s2);
+      if (r.stats) { /* rafraîchit les compteurs */ dessinerStats(r.stats); }
+    } catch (e) { dire(e.message, false); }
+    btn.disabled = false;
+  };
+
+  btnCloture.onclick = async () => {
+    if (modifie) {
+      dire("Le délai affiché n'est pas encore enregistré : clique d'abord sur Enregistrer, "
+           + "sinon la clôture utiliserait l'ancienne valeur.", false);
+      return;
+    }
+    btnCloture.disabled = true;
+    try {
+      // On relit l'état juste avant d'agir : le nombre affiché dans la
+      // confirmation doit être celui du moment, pas celui du chargement de page.
+      const avant = await api('/api/config');
+      if (!avant.stats.cloturables) {
+        dire("Aucun cas à clore avec le délai enregistré — rien n'a été fait.", true);
+        btnCloture.disabled = false;
+        return;
+      }
+      const n = avant.stats.cloturables;
+      const ok = confirm(
+        `${n} conversation(s) vont être closes définitivement.\n\n`
+        + "L'utilisateur recevra le message de clôture et ne pourra plus y répondre. "
+        + "Cette action est irréversible.\n\nContinuer ?");
+      if (!ok) { dire('Clôture annulée.', true); btnCloture.disabled = false; return; }
+
+      const r = await api('/api/config/cloture', {method: 'POST'});
+      dire(r.jours === 0
+        ? "Aucun délai configuré : rien à clore. Mets un nombre de jours puis enregistre."
+        : `${r.fermees} conversation(s) close(s) avec un délai de ${r.jours} jour(s).`, r.jours !== 0);
+    } catch (e) { dire(e.message, false); }
+    btnCloture.disabled = false;
+  };
+
+  // --- agents : un jeton par agent, empreinte seule en base
+  const secA = document.createElement('section');
+  const tA = document.createElement('h2'); tA.textContent = 'Agents';
+  const badgeA = document.createElement('span');
+  badgeA.className = 'badge auto'; badgeA.textContent = 'effet immédiat';
+  tA.append(badgeA);
+  const aideA = document.createElement('p'); aideA.className = 'aide';
+  aideA.textContent = "Un jeton par agent — n8n, un script, un modèle. Seule une empreinte est "
+    + "conservée : le jeton s'affiche UNE fois, à sa création. Les boîtes limitent ce que l'agent "
+    + "peut voir ; les étiquettes, ce qu'il traite. Vide = tout.";
+  const listeA = document.createElement('div'); listeA.className = 'etiquettes'; listeA.id = 'agents-liste';
+
+  // Les boîtes et les étiquettes sont cochées dans la liste réelle : aucune
+  // saisie d'identifiant à devine, et l'impossible devient impossible à saisir.
+  const formA = document.createElement('div'); formA.className = 'agent-form';
+
+  const champNom = document.createElement('div'); champNom.className = 'champ';
+  const labNom = document.createElement('span'); labNom.textContent = 'Nom de l’agent';
+  const nomA = document.createElement('input'); nomA.id = 'agent-nom';
+  nomA.placeholder = 'n8n, script, modèle…';
+  champNom.append(labNom, nomA);
+
+  const champBoxes = document.createElement('div'); champBoxes.className = 'champ';
+  const tBoxes = document.createElement('span');
+  tBoxes.textContent = 'Boîtes visibles — rien de coché : toutes';
+  const zoneBoxes = document.createElement('div'); zoneBoxes.className = 'cases'; zoneBoxes.id = 'agent-boxes';
+  champBoxes.append(tBoxes, zoneBoxes);
+
+  const champTopics = document.createElement('div'); champTopics.className = 'champ';
+  const tTopics = document.createElement('span');
+  tTopics.textContent = 'Étiquettes traitées — rien de coché : toutes';
+  const zoneTopics = document.createElement('div'); zoneTopics.className = 'cases'; zoneTopics.id = 'agent-topics';
+  champTopics.append(tTopics, zoneTopics);
+
+  const champClose = document.createElement('div'); champClose.className = 'champ';
+  const labClose = document.createElement('label'); labClose.className = 'inline';
+  const closeA = document.createElement('input'); closeA.type = 'checkbox'; closeA.id = 'agent-close';
+  const txtClose = document.createElement('span'); txtClose.textContent = 'Autoriser la clôture d’un sujet';
+  labClose.append(closeA, txtClose);
+  champClose.append(labClose);
+
+  const btnA = document.createElement('button'); btnA.textContent = 'Créer le jeton';
+  formA.append(champNom, champBoxes, champTopics, champClose, btnA);
+
+  const sortieA = document.createElement('div'); sortieA.id = 'agent-jeton';
+
+  btnA.onclick = async () => {
+    btnA.disabled = true;
+    try {
+      const coches = (sel) => [...document.querySelectorAll(sel + ' input:checked')]
+        .map(c => c.value).join(',');
+      const r = await api('/api/agents', {method: 'POST', body: JSON.stringify({
+        name: nomA.value.trim(), boxes: coches('#agent-boxes'),
+        topics: coches('#agent-topics'), can_close: closeA.checked})});
+      sortieA.textContent = '';
+      const p = document.createElement('p'); p.className = 'aide';
+      p.textContent = 'Jeton créé — copie-le maintenant, il ne sera plus jamais affiché.';
+      const code = document.createElement('textarea');
+      code.readOnly = true; code.value = r.token; code.rows = 2;
+      code.onclick = () => code.select();
+      sortieA.append(p, code);
+      nomA.value = ''; closeA.checked = false;
+      document.querySelectorAll('#agent-boxes input, #agent-topics input')
+        .forEach(c => { c.checked = false; });
+      dessinerAgents();
+    } catch (e) { alert(e.message); }
+    btnA.disabled = false;
+  };
+
+  secA.append(tA, aideA, listeA, formA, sortieA);
+  zone.append(secA);
+  remplirCases();
+  dessinerAgents();
+}
+
+function caseACocher(valeur, libelle) {
+  const lab = document.createElement('label');
+  const c = document.createElement('input');
+  c.type = 'checkbox'; c.value = valeur;
+  const sp = document.createElement('span'); sp.textContent = libelle;
+  lab.append(c, sp);
+  return lab;
+}
+
+const libellesA = {boxes: {}, topics: {}};
+
+async function remplirCases() {
+  const zb = document.getElementById('agent-boxes');
+  const zt = document.getElementById('agent-topics');
+  if (!zb || !zt) return;
+  try {
+    const me = await api('/api/me');
+    zb.textContent = ''; zt.textContent = '';
+    for (const b of me.boxes) { libellesA.boxes[b.id] = b.label; zb.append(caseACocher(b.id, b.label)); }
+    for (const t of me.topics) { libellesA.topics[t.id] = t.label; zt.append(caseACocher(t.id, t.label)); }
+  } catch (e) { zb.textContent = 'Erreur : ' + e.message; }
+}
+
+async function dessinerAgents() {
+  const cible = document.getElementById('agents-liste');
+  if (!cible) return;
+  try {
+    const {agents} = await api('/api/agents');
+    cible.textContent = '';
+    if (!agents.length) {
+      const p = document.createElement('p'); p.className = 'aide';
+      p.textContent = 'Aucun jeton pour le moment.';
+      cible.append(p); return;
+    }
+    for (const a of agents) {
+      const ligne = document.createElement('div'); ligne.className = 'etq';
+      const nom = document.createElement('span'); nom.textContent = a.name;
+      const det = document.createElement('span'); det.className = 'usages';
+      const lire = (ids, table) => ids.map(i => table[i] || i).join(', ');
+      det.textContent = (a.boxes.length ? lire(a.boxes, libellesA.boxes) : 'toutes les boîtes') + ' · '
+        + (a.topics.length ? lire(a.topics, libellesA.topics) : 'toutes les étiquettes')
+        + (a.can_close ? ' · clôture' : '')
+        + (a.last_used ? ' · vu le ' + new Date(a.last_used * 1000).toLocaleString('fr-FR')
+                       : ' · jamais utilisé');
+      const b = document.createElement('button'); b.textContent = 'Révoquer';
+      b.onclick = async () => {
+        if (!confirm(`Révoquer « ${a.name} » ? L'agent perdra l'accès immédiatement.`)) return;
+        try {
+          await api('/api/agents/' + a.id + '/supprimer', {method: 'POST'});
+          dessinerAgents();
+        } catch (e) { alert(e.message); }
+      };
+      ligne.append(nom, det, b);
+      cible.append(ligne);
+    }
+  } catch (e) {
+    cible.textContent = 'Erreur : ' + e.message;
+  }
+}
+
+function dessinerStats(stats) {
+  const st = document.querySelector('.stats');
+  if (!st) return;
+  const valeurs = [stats.ouvertes, stats.sans_reponse, stats.fermees, stats.messages];
+  [...st.querySelectorAll('.stat b')].forEach((b, i) => { b.textContent = valeurs[i]; });
+}
+
+(async () => {
+  try {
+    const me = await api('/api/me');
+    if (!me.agent) {
+      $('#zone').textContent = '';
+      const d = document.createElement('div'); d.className = 'refus';
+      d.textContent = 'Cette page est réservée au S.A.V.';
+      $('#zone').append(d);
+      return;
+    }
+    dessiner(await api('/api/config'));
+  } catch (e) {
+    $('#zone').textContent = '';
+    const d = document.createElement('div'); d.className = 'refus';
+    d.textContent = e.status === 403 ? 'Cette page est réservée au S.A.V.' : ('Erreur : ' + e.message);
+    $('#zone').append(d);
+  }
+})();
+</script>
+</body>
+</html>

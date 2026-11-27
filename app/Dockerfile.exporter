@@ -1,0 +1,24 @@
+# bouee-exporter — lit la base de Bouée et publie des métriques Prometheus.
+#
+# Image séparée de l'application, exprès : l'exporteur n'a pas besoin du code de
+# Bouée, et l'application n'a pas besoin de savoir qu'un exporteur existe. Aucune
+# dépendance hors bibliothèque standard.
+FROM python:3.13-alpine
+
+# uid distinct de celui de l'application (10001) : l'exporteur n'écrit rien,
+# il ne doit pas pouvoir écrire dans data/. Le montage est de toute façon en
+# lecture seule — c'est une seconde barrière, pas la seule.
+RUN adduser -D -u 10002 exporter
+
+WORKDIR /app
+COPY exporter.py /app/exporter.py
+
+USER exporter
+ENV PORT=9101 \
+    BOUEE_DB=/data/bouee.db
+
+EXPOSE 9101
+HEALTHCHECK --interval=60s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9101/metrics',timeout=3).status==200 else 1)"
+
+CMD ["python", "/app/exporter.py"]

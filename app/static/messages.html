@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bouée — messages du S.A.V.</title>
+<style>
+  :root{--bg:#1c1c1e;--card:#2c2c2e;--line:#3a3a3c;--text:#f5f5f7;--muted:#a1a1a6;--blue:#0a84ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{padding:.9rem 1.1rem;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.6rem}
+  header a.home{display:flex;align-items:center;gap:.55rem;color:inherit;text-decoration:none;
+                padding:.2rem .35rem;margin:-.2rem -.35rem;border-radius:.5rem}
+  header a.home:hover{background:#ffffff10}
+  header .logo{display:block}
+  header h1{font-size:1rem;margin:0;font-weight:600}
+  header a.retour{color:var(--muted);text-decoration:none;font-size:.82rem;margin-left:auto}
+  header a.retour:hover{color:var(--text)}
+  main{max-width:46rem;margin:0 auto;padding:1.4rem 1.1rem 3rem}
+  section{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:1.1rem;margin-bottom:1rem}
+  h2{font-size:.95rem;margin:0 0 .2rem}
+  .aide{color:var(--muted);font-size:.8rem;margin:.1rem 0 .9rem}
+  label{display:block;font-size:.82rem;color:var(--muted);margin:.8rem 0 .25rem}
+  input,textarea,select{width:100%;padding:.6rem;border-radius:.6rem;border:1px solid var(--line);
+    background:#111;color:var(--text);font:inherit}
+  input[type=number]{max-width:8rem}
+  textarea{height:6rem;resize:vertical}
+  .rangee{display:flex;gap:.6rem;flex-wrap:wrap}
+  .rangee>div{flex:1 1 12rem}
+  button{padding:.6rem 1.1rem;border:0;border-radius:.6rem;background:var(--blue);color:#fff;
+         font:inherit;font-weight:600;cursor:pointer;margin-top:1rem}
+  button:disabled{opacity:.5}
+  button.lien{background:transparent;border:1px solid var(--line);color:var(--muted);
+              font-weight:500;padding:.3rem .6rem;font-size:.78rem;margin:0}
+  .message{font-size:.85rem;min-height:1.2rem;margin-top:.7rem}
+  .message.ok{color:#6ee7b7}
+  .message.err{color:#fca5a5}
+  .annonce{border-top:1px solid var(--line);padding:.8rem 0;display:flex;gap:.8rem;align-items:flex-start}
+  .annonce:first-of-type{border-top:0}
+  .annonce .corps{flex:1 1 auto;min-width:0}
+  .annonce b{font-size:.9rem}
+  .annonce p{margin:.25rem 0 .4rem;font-size:.85rem;color:var(--text);white-space:pre-wrap}
+  .annonce .meta{font-size:.72rem;color:var(--muted)}
+  .refus{padding:2rem;text-align:center;color:var(--muted)}
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <a class="home" href="/" title="Toutes les conversations" aria-label="Retour aux conversations">
+    <svg class="logo" viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96"
+              stroke-dasharray="8 60" opacity="0.55"/>
+      <g fill="#eef4fa"><rect x="208" y="12" width="96" height="96" rx="10"/>
+      <rect x="208" y="404" width="96" height="96" rx="10"/>
+      <rect x="12" y="208" width="96" height="96" rx="10"/>
+      <rect x="404" y="208" width="96" height="96" rx="10"/></g>
+    </svg>
+    <h1>Bouée — Messages</h1>
+  </a>
+  <a class="retour" href="/">← Conversations</a>
+</header>
+<main id="zone"><div class="refus">Chargement…</div></main>
+<script>
+const $ = (s) => document.querySelector(s);
+let boites = {}, etiquettes = {}, owners = [];
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({headers: {'Content-Type': 'application/json'}}, opts));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || ('erreur ' + r.status)), {status: r.status});
+  return j;
+}
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls;
+                                if (txt !== undefined) e.textContent = txt; return e; };
+
+function dire(zone, txt, ok = true) {
+  zone.textContent = txt;
+  zone.className = 'message ' + (ok ? 'ok' : 'err');
+}
+
+function select(id, valeurs, labels) {
+  const s = document.createElement('select'); s.id = id;
+  for (const v of valeurs) {
+    const o = document.createElement('option'); o.value = v; o.textContent = labels[v] || v; s.append(o);
+  }
+  return s;
+}
+
+function dessiner(me) {
+  const zone = $('#zone'); zone.textContent = '';
+
+  // ---------- 1. écrire à un utilisateur
+  const s1 = el('section');
+  s1.append(el('h2', '', 'Écrire à un utilisateur'));
+  s1.append(el('p', 'aide', "Ouvre un nouveau sujet chez cette personne. Elle le voit dans sa liste, "
+    + "signé « Le S.A.V. », et peut répondre. Ton nom d'administrateur reste enregistré, "
+    + "visible seulement côté S.A.V."));
+
+  const r1 = el('div', 'rangee');
+  const d1 = el('div');
+  d1.append(el('label', '', 'Destinataire'));
+  const dest = document.createElement('input'); dest.id = 'dest'; dest.setAttribute('list', 'listeOwners');
+  dest.placeholder = 'login ou nom affiché';
+  const dl = document.createElement('datalist'); dl.id = 'listeOwners';
+  for (const o of owners) {
+    const opt = document.createElement('option'); opt.value = o.owner;
+    opt.label = (o.name || o.owner) + ' — ' + o.conversations + ' sujet(s)';
+    dl.append(opt);
+  }
+  const d2 = el('div');
+  d2.append(el('label', '', 'Guichet'));
+  const selBox = select('box', Object.keys(boites), boites);
+  d2.append(selBox);
+  d1.append(dest, dl);
+  r1.append(d1, d2);
+  s1.append(r1, el('label', '', 'Nature'));
+  const selEtq = select('etq', Object.keys(etiquettes), etiquettes);
+  s1.append(selEtq);
+  s1.append(el('label', '', 'Objet'));
+  const sujet = document.createElement('input'); sujet.id = 'sujet'; sujet.maxLength = 120;
+  sujet.placeholder = 'Ex. : usage de la bande passante';
+  s1.append(sujet);
+  s1.append(el('label', '', 'Message'));
+  const corps = document.createElement('textarea'); corps.id = 'corps'; corps.maxLength = 4000;
+  s1.append(corps);
+  const btnEnv = el('button', '', 'Ouvrir le sujet'); btnEnv.type = 'button';
+  const msg1 = el('div', 'message');
+  s1.append(btnEnv, msg1);
+  btnEnv.onclick = async () => {
+    btnEnv.disabled = true;
+    try {
+      const r = await api('/api/agent/message', {method: 'POST', body: JSON.stringify({
+        owner: dest.value.trim(), box: selBox.value, topic: selEtq.value,
+        subject: sujet.value, body: corps.value })});
+      dire(msg1, `Sujet ouvert pour ${dest.value.trim()} (n° ${r.id}).`);
+      corps.value = ''; sujet.value = '';
+    } catch (e) { dire(msg1, e.message, false); }
+    btnEnv.disabled = false;
+  };
+
+  // ---------- 2. publier une annonce
+  const s2 = el('section');
+  s2.append(el('h2', '', 'Publier une annonce'));
+  s2.append(el('p', 'aide', "S'affiche en haut de l'écran de tous les utilisateurs, jusqu'à sa date "
+    + "de fin ou son retrait manuel. Personne ne peut y répondre directement : celui qui veut "
+    + "réagir ouvre un cas à part."));
+  s2.append(el('label', '', 'Titre'));
+  const aTitre = document.createElement('input'); aTitre.id = 'aTitre'; aTitre.maxLength = 120;
+  aTitre.placeholder = 'Ex. : maintenance mardi 2 décembre';
+  s2.append(aTitre);
+  s2.append(el('label', '', 'Texte'));
+  const aCorps = document.createElement('textarea'); aCorps.id = 'aCorps'; aCorps.maxLength = 2000;
+  aCorps.placeholder = 'Ex. : coupure du NAS de 22 h à 23 h, Jellyfin et Immich indisponibles.';
+  s2.append(aCorps);
+  s2.append(el('label', '', 'Durée d’affichage (jours)'));
+  const aJours = document.createElement('input'); aJours.type = 'number';
+  aJours.id = 'aJours'; aJours.min = 1; aJours.max = 365; aJours.value = '7';
+  s2.append(aJours);
+  const btnPub = el('button', '', 'Publier'); btnPub.type = 'button';
+  const msg2 = el('div', 'message');
+  s2.append(btnPub, msg2);
+  btnPub.onclick = async () => {
+    btnPub.disabled = true;
+    try {
+      await api('/api/annonces', {method: 'POST', body: JSON.stringify({
+        title: aTitre.value, body: aCorps.value, jours: aJours.value })});
+      dire(msg2, 'Annonce publiée.');
+      aTitre.value = ''; aCorps.value = '';
+      await rafraichirAnnonces();
+    } catch (e) { dire(msg2, e.message, false); }
+    btnPub.disabled = false;
+  };
+
+  // ---------- 3. annonces en cours
+  const s3 = el('section');
+  s3.id = 'sectionAnnonces';
+  s3.append(el('h2', '', 'Annonces en cours'));
+  s3.append(el('p', 'aide', "Auteur affiché ici, invisible côté utilisateur."));
+  const liste = el('div'); liste.id = 'listeAnnonces';
+  s3.append(liste);
+
+  zone.append(s1, s2, s3);
+}
+
+async function rafraichirAnnonces() {
+  const zone = $('#listeAnnonces');
+  if (!zone) return;
+  zone.textContent = '';
+  const d = await api('/api/annonces');
+  if (!d.annonces.length) { zone.append(el('p', 'aide', 'Aucune annonce en cours.')); return; }
+  for (const a of d.annonces) {
+    const ligne = el('div', 'annonce');
+    const corps = el('div', 'corps');
+    corps.append(el('b', '', a.title), el('p', '', a.body));
+    const fin = new Date(a.ends_at * 1000).toLocaleDateString('fr-CH');
+    corps.append(el('div', 'meta', `par ${a.author || '?'} · jusqu'au ${fin}`));
+    const btn = el('button', 'lien', 'Retirer'); btn.type = 'button';
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try { await api(`/api/annonces/${a.id}/retirer`, {method: 'POST'});
+            await rafraichirAnnonces(); }
+      catch (e) { alert(e.message); btn.disabled = false; }
+    };
+    ligne.append(corps, btn);
+    zone.append(ligne);
+  }
+}
+
+(async () => {
+  try {
+    const me = await api('/api/me');
+    if (!me.agent) {
+      $('#zone').textContent = '';
+      $('#zone').append(el('div', 'refus', 'Cette page est réservée au S.A.V.'));
+      return;
+    }
+    boites = Object.fromEntries((me.boxes || []).map(b => [b.id, b.label]));
+    etiquettes = Object.fromEntries((me.topics || []).map(t => [t.id, t.label]));
+    owners = (await api('/api/owners')).owners || [];
+    dessiner(me);
+    await rafraichirAnnonces();
+  } catch (e) {
+    $('#zone').textContent = '';
+    $('#zone').append(el('div', 'refus',
+      e.status === 403 ? 'Cette page est réservée au S.A.V.' : ('Erreur : ' + e.message)));
+  }
+})();
+</script>
+</body>
+</html>

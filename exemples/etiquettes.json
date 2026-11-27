@@ -1,0 +1,11 @@
+{
+  "_lisez_moi": "Fichier d'exemple. Les clés commençant par _ sont ignorées. Import : /config → Étiquettes → Importer un JSON.",
+  "etiquettes": [
+    {"id": "connexion", "label": "Connexion / comptes"},
+    {"id": "medias", "label": "Médias (films, séries)"},
+    {"id": "photos", "label": "Photos"},
+    {"id": "fichiers", "label": "Fichiers et documents"},
+    {"id": "reseau", "label": "Réseau / VPN"},
+    {"id": "autre", "label": "Autre / je ne sais pas"}
+  ]
+}
