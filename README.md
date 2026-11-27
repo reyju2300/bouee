@@ -106,14 +106,22 @@ docker compose up -d --build
 The application listens on port 8000 **without publishing it**: it expects a proxy in front that
 sets the identity headers. See **[INSTALL.md](INSTALL.md)**.
 
-To see the interface without installing a proxy:
+To try it in three commands — no proxy, no `.env`, nothing else to configure:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+git clone https://codeberg.org/reyju/bouee
+docker build -t bouee:demo bouee/app
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo
 ```
 
 then <http://localhost:8000>. Demo mode must **never** be enabled on an instance reachable from the
 internet: it grants access without authentication.
+
+## Screenshots
+
+![The person's side — their own cases](captures/1-utilisateur.png)
+![The support side — one list, every case](captures/2-sav.png)
+![Settings, shown in French](captures/3-config-fr.png)
 
 ## Languages
 

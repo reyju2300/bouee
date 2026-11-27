@@ -50,6 +50,13 @@
   }
 
   function traiterTexte(noeud) {
+    // Garde-fou : l'observateur se déclenche aussi sur NOS écritures. Sans ce
+    // test, une écriture de traduction pouvait être vue comme un nouveau texte
+    // d'origine et le libellé repartait de sa forme traduite — d'où des textes
+    // à moitié traduits au moment d'un changement de langue (« Close l'issue »),
+    // mesuré le 2026-11-27 sur le bouton de clôture, que le code pose lui-même.
+    if (noeud.__boueeEcrit !== undefined && noeud.nodeValue === noeud.__boueeEcrit
+        && noeud.__boueeLangue === langue) return;
     let base = origineTexte.get(noeud);
     if (base === undefined) {
       base = noeud.nodeValue;
@@ -58,6 +65,8 @@
     }
     const apres = traduire(base);
     if (apres !== noeud.nodeValue) noeud.nodeValue = apres;
+    noeud.__boueeEcrit = noeud.nodeValue;
+    noeud.__boueeLangue = langue;
   }
 
   function traiterElement(el) {

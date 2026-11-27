@@ -173,7 +173,7 @@
       <span class="etq" id="convEtq"></span>
       <span class="badge" id="convBox"></span>
       <span class="badge" id="convStatut" style="display:none"></span>
-      <button id="fermer" class="primary" style="margin-left:auto;padding:.55rem 1.1rem;font-size:.9rem"></button>
+      <button id="fermer" class="primary" style="margin-left:auto;padding:.55rem 1.1rem;font-size:.9rem">Clore l'issue</button>
     </div>
     <div id="flux"><div id="vide">Choisis une conversation.</div></div>
     <form id="f" style="display:none">
@@ -367,7 +367,11 @@ async function charger(force) {
     $('#f').style.display = d.status === 'closed' ? 'none' : 'flex';
     const b = $('#fermer');
     b.style.display = (d.agent && d.status !== 'closed') ? 'inline-block' : 'none';
-    b.textContent = "Clore l'issue";
+    // Le libellé est dans le balisage, et seulement là : une écriture
+    // dynamique ici entrait en course avec le rafraîchissement périodique de
+    // l'en-tête, et la traduction repartait d'une chaîne déjà traduite
+    // (« Close l'issue », mesuré le 2026-11-27). Une étiquette statique se
+    // traduit une fois pour toutes.
     b.onclick = async () => {
       if (!confirm("Clore cette issue ?\n\nL'utilisateur ne pourra plus écrire dans cette "
                  + "conversation et elle ne rouvrira pas. Un dernier message lui dira que l'issue est close.")) return;

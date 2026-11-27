@@ -226,7 +226,7 @@
  "À chaque réponse du S.A.V.": " On every support reply",
  "À propos de l'annonce «": "About the announcement “",
  "Écrire à un utilisateur": "Write to a user",
- "Écris ton message...": "Write your message...",
+ "Écris ton message…": "Write your message...",
  "État": "Status",
  "Étiquettes": "Labels",
  "Étiquettes traitées — rien de coché : toutes": "Handled labels — none ticked: all",
@@ -242,5 +242,6 @@
  "boîte inconnue : ": "unknown box: ",
  "ce jeton n'a pas le droit de clore": "this token is not allowed to close",
  "la réouverture est désactivée — ouvrez un nouveau sujet": "reopening is disabled — open a new request",
- "étiquette inconnue : ": "unknown label: "
+ "étiquette inconnue : ": "unknown label: ",
+ "Chargement…": "Loading…"
 }

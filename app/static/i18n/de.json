@@ -226,7 +226,7 @@
  "À chaque réponse du S.A.V.": " Bei jeder Support-Antwort",
  "À propos de l'annonce «": "Zur Ankündigung « ",
  "Écrire à un utilisateur": "Einem Benutzer schreiben",
- "Écris ton message...": "Nachricht schreiben...",
+ "Écris ton message…": "Nachricht schreiben...",
  "État": "Status",
  "Étiquettes": "Bezeichnungen",
  "Étiquettes traitées — rien de coché : toutes": "Bearbeitete Bezeichnungen — keine angehakt: alle",
@@ -242,5 +242,6 @@
  "boîte inconnue : ": "unbekanntes Postfach: ",
  "ce jeton n'a pas le droit de clore": "dieses Token darf nicht schließen",
  "la réouverture est désactivée — ouvrez un nouveau sujet": "das Wiederöffnen ist deaktiviert — eröffnen Sie ein neues Anliegen",
- "étiquette inconnue : ": "unbekannte Bezeichnung: "
+ "étiquette inconnue : ": "unbekannte Bezeichnung: ",
+ "Chargement…": "Laden…"
 }

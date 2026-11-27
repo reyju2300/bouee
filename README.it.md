@@ -105,14 +105,22 @@ docker compose up -d --build
 L'applicazione ascolta sulla porta 8000 **senza pubblicarla**: aspetta un proxy davanti che imposti
 le intestazioni di identità. Vedi **[INSTALL.it.md](INSTALL.it.md)**.
 
-Per vedere l'interfaccia senza installare un proxy:
+Per provarlo in tre comandi — senza proxy, senza `.env`, nient'altro da configurare:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+git clone https://codeberg.org/reyju/bouee
+docker build -t bouee:demo bouee/app
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo
 ```
 
 poi <http://localhost:8000>. La modalità demo non deve **mai** essere attiva su un'istanza
 raggiungibile da Internet: dà accesso senza autenticazione.
+
+## Immagini
+
+![Il lato della persona — i propri casi](captures/1-utilisateur.png)
+![Il lato del supporto — una lista, tutti i casi](captures/2-sav.png)
+![Le impostazioni, in francese](captures/3-config-fr.png)
 
 ## Lingue
 

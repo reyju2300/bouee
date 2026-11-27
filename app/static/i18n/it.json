@@ -226,7 +226,7 @@
  "À chaque réponse du S.A.V.": " A ogni risposta del supporto",
  "À propos de l'annonce «": "Riguardo all'annuncio « ",
  "Écrire à un utilisateur": "Scrivi a un utente",
- "Écris ton message...": "Scrivi il tuo messaggio...",
+ "Écris ton message…": "Scrivi il tuo messaggio...",
  "État": "Stato",
  "Étiquettes": "Etichette",
  "Étiquettes traitées — rien de coché : toutes": "Etichette gestite — nessuna selezionata: tutte",
@@ -242,5 +242,6 @@
  "boîte inconnue : ": "casella sconosciuta: ",
  "ce jeton n'a pas le droit de clore": "questo token non può chiudere",
  "la réouverture est désactivée — ouvrez un nouveau sujet": "la riapertura è disattivata — apri una nuova richiesta",
- "étiquette inconnue : ": "etichetta sconosciuta: "
+ "étiquette inconnue : ": "etichetta sconosciuta: ",
+ "Chargement…": "Caricamento…"
 }

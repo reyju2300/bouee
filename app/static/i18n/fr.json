@@ -226,7 +226,7 @@
  "À chaque réponse du S.A.V.": "À chaque réponse du S.A.V.",
  "À propos de l'annonce «": "À propos de l'annonce «",
  "Écrire à un utilisateur": "Écrire à un utilisateur",
- "Écris ton message...": "Écris ton message...",
+ "Écris ton message…": "Écris ton message...",
  "État": "État",
  "Étiquettes": "Étiquettes",
  "Étiquettes traitées — rien de coché : toutes": "Étiquettes traitées — rien de coché : toutes",
@@ -242,5 +242,6 @@
  "boîte inconnue : ": "boîte inconnue : ",
  "ce jeton n'a pas le droit de clore": "ce jeton n'a pas le droit de clore",
  "la réouverture est désactivée — ouvrez un nouveau sujet": "la réouverture est désactivée — ouvrez un nouveau sujet",
- "étiquette inconnue : ": "étiquette inconnue : "
+ "étiquette inconnue : ": "étiquette inconnue : ",
+ "Chargement…": "Chargement…"
 }
