@@ -255,5 +255,7 @@
  "Ajouter une photo": "Ajouter une photo",
  "Retirer la photo": "Retirer la photo",
  "Le fichier n’est pas une image": "Le fichier n’est pas une image",
- "Photo trop lourde (4 Mo maximum)": "Photo trop lourde (4 Mo maximum)"
+ "Photo trop lourde (4 Mo maximum)": "Photo trop lourde (4 Mo maximum)",
+ "Un chemin ne donne pas accès au fichier : utilise le trombone, ou colle l’image elle-même.": "Un chemin ne donne pas accès au fichier : utilise le trombone, ou colle l’image elle-même.",
+ "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.": "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil."
 }

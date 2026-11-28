@@ -55,7 +55,8 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 
 **Per la persona che scrive**
 - aprire un caso: oggetto, etichetta, messaggio
-- allegare una foto: ridimensionata nel browser, EXIF rimosso, 4 MiB al massimo
+- allegare una foto — graffetta, incolla o trascina: ridimensionata nel browser, EXIF rimosso,
+  4 MiB al massimo. All'apertura di un caso, e quando il team di supporto ne apre uno
 - conferma di ricezione automatica all'apertura
 - seguire le proprie conversazioni, tornarci, rispondere
 - ritrovare uno scambio con la ricerca, archivio compreso

@@ -57,7 +57,8 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 
 **Pour la personne qui écrit**
 - ouvrir un sujet : objet, étiquette, message
-- joindre une photo : redimensionnée dans le navigateur, EXIF supprimé, 4 Mio au maximum
+- joindre une photo — trombone, collage ou glisser-déposer : redimensionnée dans le navigateur,
+  EXIF supprimé, 4 Mio au maximum. À l'ouverture d'un cas, et quand le S.A.V. en ouvre un
 - accusé de réception automatique, à l'ouverture
 - suivre ses conversations, y revenir, y répondre
 - retrouver un échange par recherche, archives comprises

@@ -56,7 +56,8 @@ need to see the requests and answer them.**
 
 **For the person writing**
 - open a case: subject, label, message
-- attach a photo: resized in the browser, EXIF stripped, 4 MiB maximum
+- attach a photo — paperclip, paste or drop: resized in the browser, EXIF stripped, 4 MiB
+  maximum. Available when opening a case, and when the support team opens one at you
 - automatic acknowledgement on opening
 - follow their conversations, come back, reply
 - find an exchange by search, archives included

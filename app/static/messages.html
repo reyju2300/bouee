@@ -114,6 +114,22 @@ function dessiner(me) {
   s1.append(el('label', '', 'Message'));
   const corps = document.createElement('textarea'); corps.id = 'corps'; corps.maxLength = 4000;
   s1.append(corps);
+
+  // Same control as in the thread: the support team opens a case with a screenshot.
+  const dPhoto = el('div');
+  const bJoindreM = el('button', 'lien', 'Ajouter une photo'); bJoindreM.type = 'button';
+  bJoindreM.setAttribute('aria-label', 'Ajouter une photo');
+  const champM = document.createElement('input');
+  champM.type = 'file'; champM.accept = 'image/*'; champM.hidden = true;
+  const apM = el('div');
+  apM.style.cssText = 'display:none;align-items:center;gap:.6rem;margin-top:.5rem';
+  const imgM = document.createElement('img'); imgM.alt = '';
+  imgM.style.cssText = 'height:64px;border-radius:.4rem';
+  const bRetM = el('button', 'lien', 'Retirer'); bRetM.type = 'button';
+  apM.append(imgM, bRetM);
+  dPhoto.append(bJoindreM, champM, apM);
+  s1.append(dPhoto);
+  const photoM = pieceUi(bJoindreM, champM, apM, imgM, bRetM);
   const btnEnv = el('button', '', 'Ouvrir le sujet'); btnEnv.type = 'button';
   const msg1 = el('div', 'message');
   s1.append(btnEnv, msg1);
@@ -123,8 +139,23 @@ function dessiner(me) {
       const r = await api('/api/agent/message', {method: 'POST', body: JSON.stringify({
         owner: dest.value.trim(), box: selBox.value, topic: selEtq.value,
         subject: sujet.value, body: corps.value })});
-      dire(msg1, `Sujet ouvert pour ${dest.value.trim()} (n° ${r.id}).`);
+      // Same two-step as the user's form: the photo is posted once the case
+      // exists, and a failure there must not hide the case that was created.
+      const pm = photoM.courant();
+      let ratee = false;
+      if (pm) {
+        try {
+          const u = await api('/api/conversations/' + r.id + '/piece',
+            {method: 'POST', headers: {'Content-Type': 'application/octet-stream'},
+             body: pm.blob});
+          await api('/api/conversations/' + r.id + '/messages',
+            {method: 'POST', body: JSON.stringify({piece: u.ref})});
+        } catch (e) { ratee = true; }
+      }
+      dire(msg1, `Sujet ouvert pour ${dest.value.trim()} (n° ${r.id}).`, !ratee);
+      if (ratee) alert(T('La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.'));
       corps.value = ''; sujet.value = '';
+      photoM.oter();
     } catch (e) { dire(msg1, e.message, false); }
     btnEnv.disabled = false;
   };

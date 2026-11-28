@@ -57,7 +57,8 @@ muss die Anfragen sehen und beantworten können.**
 
 **Für die schreibende Person**
 - einen Fall eröffnen: Betreff, Etikett, Nachricht
-- ein Foto anhängen: im Browser verkleinert, EXIF entfernt, höchstens 4 MiB
+- ein Foto anhängen — Büroklammer, Einfügen oder Ziehen: im Browser verkleinert, EXIF entfernt,
+  höchstens 4 MiB. Beim Eröffnen eines Falls und wenn das Support-Team einen eröffnet
 - automatische Empfangsbestätigung beim Eröffnen
 - die eigenen Gespräche verfolgen, zurückkehren, antworten
 - ein Gespräch per Suche wiederfinden, Archiv eingeschlossen
