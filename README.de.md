@@ -46,12 +46,12 @@ muss die Anfragen sehen und beantworten können.**
 
 | | |
 |---|---|
-| Dienstcode | 2 674 Zeilen, eine Datei, kommentiert |
+| Dienstcode | 2 726 Zeilen, eine Datei, kommentiert |
 | Arbeitsspeicher im Ruhezustand | **26 MB** |
 | Leere Datenbank | **92 KB**, eine SQLite-Datei |
 | Python-Abhängigkeiten | **0** (12 Importe, alle Standardbibliothek) |
 | Sprachen | 4 (FR, DE, IT, EN) |
-| Test-Zusicherungen | **471** |
+| Test-Zusicherungen | **492** |
 
 ## Funktionen
 

@@ -124,6 +124,11 @@ const LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" width="24" height="24"
   + '<rect x="12" y="208" width="96" height="96" rx="10"/>'
   + '<rect x="404" y="208" width="96" height="96" rx="10"/></g></svg>';
 
+// The two header icons are SVG, not emoji: a headless browser has no emoji font
+// and drew them as empty squares — the same reason the paperclip became an SVG.
+const ICONE_ENV = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>';
+const ICONE_GLOBE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+
 const CSS_ENTETE = `
   header .home{display:flex;align-items:center;gap:.55rem;color:inherit;text-decoration:none;
     background:transparent;border:0;padding:.25rem .4rem;border-radius:.4rem;cursor:pointer;font:inherit}
@@ -198,10 +203,10 @@ function entete(o) {
   }
   h.innerHTML = '<button id="home" class="home">' + LOGO_SVG + '<h1></h1></button>'
     + '<button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem">+ Nouveau sujet</button>'
-    + '<a id="messages" class="lien" href="/messages" title="Messages du S.A.V." aria-label="Messages">✉</a>'
+    + '<a id="messages" class="lien" href="/messages" title="Messages du S.A.V." aria-label="Messages">' + ICONE_ENV + '</a>'
     + '<a id="config" class="lien" href="/config" title="Paramètres du S.A.V." aria-label="Paramètres">⚙</a>'
     + '<button id="langue" class="lien" style="display:none" title="Langue" aria-label="Langue">'
-    + '<span class="globe" aria-hidden="true">🌐</span></button>'
+    + '<span class="globe" aria-hidden="true">' + ICONE_GLOBE + '</span></button>'
     // Mobile back button: kept in the shared header because the list binds it,
     // and left hidden on the other pages — the logo already goes home.
     + '<button id="retour" class="lien" style="display:none">← Conversations</button>'
