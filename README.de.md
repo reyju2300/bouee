@@ -102,18 +102,16 @@ fünf Personen. Es ist kein Callcenter — dafür nimm Zammad.
 
 ```bash
 cp .env.example .env      # dann BOUEE_HOST und die Domain-Variablen anpassen
-docker compose up -d --build
+docker compose up -d
 ```
 
 Die Anwendung hört auf Port 8000, **ohne ihn zu veröffentlichen**: sie erwartet einen Proxy davor,
 der die Identitäts-Kopfzeilen setzt. Siehe **[INSTALL.de.md](INSTALL.de.md)**.
 
-Zum Ausprobieren in drei Befehlen — ohne Proxy, ohne `.env`, sonst nichts einzurichten:
+Zum Ausprobieren mit einem Befehl — ohne Proxy, ohne `.env`, sonst nichts einzurichten:
 
 ```bash
-git clone https://codeberg.org/reyju/bouee
-docker build -t bouee:demo bouee/app
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 dann <http://localhost:8000>. Der Demo-Modus darf **niemals** auf einer aus dem Internet

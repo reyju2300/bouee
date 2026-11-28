@@ -25,7 +25,7 @@ Sonst nichts: keine Datenbank zu installieren, kein Paketmanager, kein besondere
 Ohne Proxy, ohne Konto, mit Beispieldaten:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 <http://localhost:8000> öffnen. Man landet direkt in der Oberfläche, als Support-Team.
@@ -53,7 +53,14 @@ SAV_GROUPS=sav,admins                    # wer ALLE Fäden sieht
 Dann:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
+```
+
+Die Images stammen von `codeberg.org/reyju`. Um stattdessen aus dem Quelltext zu bauen — um den Code
+zu lesen und zu prüfen, oder auf einer Plattform ohne veröffentlichtes Image:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 Die Anwendung hört auf Port **8000, nicht veröffentlicht**. Sie ist nur über den Proxy erreichbar, in
@@ -189,7 +196,7 @@ Zwei Wege, nach Wahl. **Über den Container** (empfohlen: alles steht im Compose
 Host zu installieren):
 
 ```bash
-docker compose run --rm --build sauvegarde
+docker compose run --rm sauvegarde
 ```
 
 Der Dienst trägt `profiles: ["outils"]`, ein `docker compose up -d` startet ihn also nie. Er hat
@@ -258,8 +265,8 @@ alte Datenbank wiederherstellen ist der normale Weg, keine Ausnahme.
 ## 8. Aktualisieren
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Migrationen laufen von selbst. **Vorher sichern**, und den Tag des vorherigen Images behalten (das

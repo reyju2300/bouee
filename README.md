@@ -100,18 +100,16 @@ a call centre — for that, use Zammad.
 
 ```bash
 cp .env.example .env      # then set BOUEE_HOST and the domain variables
-docker compose up -d --build
+docker compose up -d
 ```
 
 The application listens on port 8000 **without publishing it**: it expects a proxy in front that
 sets the identity headers. See **[INSTALL.md](INSTALL.md)**.
 
-To try it in three commands — no proxy, no `.env`, nothing else to configure:
+To try it in one command — no proxy, no `.env`, nothing else to configure:
 
 ```bash
-git clone https://codeberg.org/reyju/bouee
-docker build -t bouee:demo bouee/app
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 then <http://localhost:8000>. Demo mode must **never** be enabled on an instance reachable from the

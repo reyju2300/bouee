@@ -99,18 +99,16 @@ cinque persone. Non è un call center — per quello, usa Zammad.
 
 ```bash
 cp .env.example .env      # poi adattare BOUEE_HOST e le variabili di dominio
-docker compose up -d --build
+docker compose up -d
 ```
 
 L'applicazione ascolta sulla porta 8000 **senza pubblicarla**: aspetta un proxy davanti che imposti
 le intestazioni di identità. Vedi **[INSTALL.it.md](INSTALL.it.md)**.
 
-Per provarlo in tre comandi — senza proxy, senza `.env`, nient'altro da configurare:
+Per provarlo in un comando — senza proxy, senza `.env`, nient'altro da configurare:
 
 ```bash
-git clone https://codeberg.org/reyju/bouee
-docker build -t bouee:demo bouee/app
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 poi <http://localhost:8000>. La modalità demo non deve **mai** essere attiva su un'istanza

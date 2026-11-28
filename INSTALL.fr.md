@@ -27,7 +27,7 @@ particulier.
 Sans proxy, sans compte, avec des données d'exemple :
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 Ouvrir <http://localhost:8000>. On arrive directement dans l'interface, en tant que S.A.V.
@@ -55,7 +55,14 @@ SAV_GROUPS=sav,admins                    # qui voit TOUS les fils
 Puis :
 
 ```bash
-docker compose up -d --build
+docker compose up -d
+```
+
+Les images viennent de `codeberg.org/reyju`. Pour construire depuis les sources à la place — pour
+lire et auditer le code, ou sur une plateforme sans image publiée :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 L'application écoute sur le port **8000, non publié**. Elle n'est joignable que par le proxy,
@@ -192,7 +199,7 @@ Deux voies, au choix. **Par le conteneur** (recommandé : tout est déclaré dan
 à installer sur l'hôte) :
 
 ```bash
-docker compose run --rm --build sauvegarde
+docker compose run --rm sauvegarde
 ```
 
 Le service porte `profiles: ["outils"]`, donc un `docker compose up -d` ne le démarre jamais. Il
@@ -263,8 +270,8 @@ restaurer une vieille base est le chemin normal, pas une exception.
 ## 8. Mettre à jour
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Les migrations s'appliquent seules. **Sauvegarder avant**, et garder le tag de l'image

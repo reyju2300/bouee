@@ -102,18 +102,16 @@ réponse de une à cinq personnes. Ce n'est pas un centre d'appel — pour ça, 
 
 ```bash
 cp .env.example .env      # adapter BOUEE_HOST et les variables de domaine
-docker compose up -d --build
+docker compose up -d
 ```
 
 L'application écoute sur le port 8000 **sans le publier** : elle attend un proxy devant elle qui
 pose les en-têtes d'identité. Voir **[INSTALL.fr.md](INSTALL.fr.md)**.
 
-Pour l'essayer en trois commandes — sans proxy, sans `.env`, rien d'autre à configurer :
+Pour l'essayer en une commande — sans proxy, sans `.env`, rien d'autre à configurer :
 
 ```bash
-git clone https://codeberg.org/reyju/bouee
-docker build -t bouee:demo bouee/app
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 puis <http://localhost:8000>. Le mode démo ne doit **jamais** être activé sur une instance

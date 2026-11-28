@@ -22,7 +22,7 @@ Nothing else: no database to install, no package manager, no specific network.
 No proxy, no account, with sample data:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 Open <http://localhost:8000>. You land straight in the interface, as the support team.
@@ -49,7 +49,14 @@ SAV_GROUPS=sav,admins                    # who sees EVERY thread
 Then:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
+```
+
+The images come from `codeberg.org/reyju`. To build from source instead — to read and audit the
+code, or on a platform without a published image:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 The application listens on port **8000, unpublished**. It is reachable only through the proxy, on a
@@ -182,7 +189,7 @@ Two paths, your choice. **Through the container** (recommended: everything is de
 compose file, nothing to install on the host):
 
 ```bash
-docker compose run --rm --build sauvegarde
+docker compose run --rm sauvegarde
 ```
 
 The service carries `profiles: ["outils"]`, so a `docker compose up -d` never starts it. It has
@@ -251,8 +258,8 @@ old database is the normal path, not an exception.
 ## 8. Updating
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Migrations apply themselves. **Back up first**, and keep the previous image tag (the compose file
