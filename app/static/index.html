@@ -162,18 +162,7 @@
 <script src="/ui.js"></script>
 </head>
 <body>
-<header>
-  <button id="home" class="home" title="Toutes les conversations" aria-label="Retour a la liste des conversations">
-  <svg class="logo" viewBox="0 0 512 512" width="26" height="26" aria-hidden="true"> <circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/> <circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96" stroke-dasharray="8 60" stroke-linecap="butt" opacity="0.55"/> <g fill="#eef4fa"> <rect x="208" y="12" width="96" height="96" rx="10"/> <rect x="208" y="404" width="96" height="96" rx="10"/> <rect x="12" y="208" width="96" height="96" rx="10"/> <rect x="404" y="208" width="96" height="96" rx="10"/> </g> </svg>
-  <h1>Bouée</h1>
-  </button>
-  <button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem">+ Nouveau sujet</button>
-  <a id="messages" class="lien" href="/messages" title="Messages du S.A.V." aria-label="Messages">✉</a>
-  <a id="config" class="lien" href="/config" title="Paramètres du S.A.V." aria-label="Paramètres">⚙</a>
-  <button id="langue" class="lien" style="display:none" title="Langue" aria-label="Langue"><span class="globe" aria-hidden="true">🌐</span></button>
-  <span class="who" id="qui"></span>
-  <button id="retour" class="lien" style="display:none">← Conversations</button>
-</header>
+<header></header>
 <div id="bandeau"></div>
 <main>
   <aside id="liste">
@@ -208,6 +197,8 @@
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
+// The header is shared with /config and /messages: one rendering, one behaviour.
+entete({page: 'conv', titre: 'Bouée'});
 let moi = null, courant = null, dernierId = 0, forcerBas = false, filtre = null;
 // "Archives" view: closed cases, moved out of the current list.
 let modeArchives = false;
@@ -765,7 +756,6 @@ function dessinerFiltres(presentes) {
   }
   boites = Object.fromEntries((moi.boxes || []).map(b => [b.id, b.label]));
   etiquettes = Object.fromEntries((moi.topics || []).map(t => [t.id, t.label]));
-  $('#qui').textContent = (moi.name || moi.user) + (moi.agent ? ' · S.A.V.' : '');
   if (moi.agent) { $('#config').style.display = 'inline-block';
                    $('#messages').style.display = 'inline-block'; }
   await rafraichirListe();          // afficherFils draws the filter from the conversations
@@ -794,57 +784,11 @@ function dessinerFiltres(presentes) {
 
   setInterval(chargerAnnonces, 60000);   // an announcement published during the session appears
   setInterval(async () => { await charger(); await rafraichirListe(); }, 4000);
+  // Arriving from /config or /messages with « + Nouveau sujet ».
+  if (new URLSearchParams(location.search).has('nouveau')) ecranCreation();
 })();
 
-// ---- language selection ---------------------------------------------------
-// The preference is stored server-side (it is also used to write emails
-// in the right language) and backed by a cookie set by i18n.js. The selector
-// stays hidden as long as the instance offers only one language.
-const NOMS_LANGUES = {fr: 'Français', de: 'Deutsch', it: 'Italiano', en: 'English'};
-const btnLangue = document.getElementById('langue');
 
-function fermerPanneauLangue() {
-  const p = document.querySelector('.panneau-langue');
-  if (p) p.remove();
-}
-
-btnLangue.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (document.querySelector('.panneau-langue')) { fermerPanneauLangue(); return; }
-  const panneau = document.createElement('div');
-  panneau.className = 'panneau-langue';
-  // Below the button, not at the edge of the screen: `fixed` + button coordinates,
-  // because the header can scroll without carrying the menu away.
-  const r = btnLangue.getBoundingClientRect();
-  panneau.style.top = (r.bottom + 6) + 'px';
-  panneau.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 168)) + 'px';
-  for (const code of ((window.i18n && window.i18n.langues) || [])) {
-    const b = document.createElement('button');
-    b.textContent = NOMS_LANGUES[code] || code;
-    if (window.i18n && code === window.i18n.langue) b.setAttribute('aria-current', 'true');
-    b.onclick = async () => {
-      fermerPanneauLangue();
-      try {
-        await fetch('/api/preferences', {
-          method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({langue: code}),
-        });
-      } catch (err) { /* the cookie is enough for this visit */ }
-      if (window.i18n) await window.i18n.choisir(code);
-    };
-    panneau.append(b);
-  }
-  document.body.append(panneau);
-});
-
-document.addEventListener('click', fermerPanneauLangue);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerPanneauLangue(); });
-
-// Languages are only known after the first i18n call: the page API
-// is then queried, and already returns them.
-fetch('/api/me', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(me => {
-  if (me && Array.isArray(me.langues) && me.langues.length > 1) btnLangue.style.display = '';
-}).catch(() => {});
 </script>
 </body>
 </html>

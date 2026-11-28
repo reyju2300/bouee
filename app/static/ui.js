@@ -109,3 +109,131 @@ function cheminColle(d) {
   const t = ((d && d.getData('text/plain')) || '').trim();
   return (t && t.indexOf('\n') < 0 && CHEMIN_IMAGE.test(t)) ? t : '';
 }
+
+// ---------------------------------------------------------------- entête
+// One header for the three pages. It was written three times and had already
+// drifted: two links on one page, a back link on the others, the name only on
+// the list. One place, one behaviour — the styles it needs come with it so the
+// pages do not each carry half of them.
+const LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">'
+  + '<circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/>'
+  + '<circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96"'
+  + ' stroke-dasharray="8 60" opacity="0.55"/>'
+  + '<g fill="#eef4fa"><rect x="208" y="12" width="96" height="96" rx="10"/>'
+  + '<rect x="208" y="404" width="96" height="96" rx="10"/>'
+  + '<rect x="12" y="208" width="96" height="96" rx="10"/>'
+  + '<rect x="404" y="208" width="96" height="96" rx="10"/></g></svg>';
+
+const CSS_ENTETE = `
+  header .home{display:flex;align-items:center;gap:.55rem;color:inherit;text-decoration:none;
+    background:transparent;border:0;padding:.25rem .4rem;border-radius:.4rem;cursor:pointer;font:inherit}
+  header .home:hover{background:#ffffff10}
+  header .lien{background:transparent;border:1px solid var(--line);color:var(--muted);
+    border-radius:.4rem;padding:.3rem .5rem;cursor:pointer;font-size:.95rem;text-decoration:none;
+    line-height:1;display:inline-flex;align-items:center}
+  header .lien:hover{color:var(--text);border-color:var(--muted)}
+  header .lien[aria-current]{color:var(--text);border-color:var(--muted)}
+  header .who{margin-left:auto;color:var(--muted);font-size:.78rem}
+  .panneau-langue{position:fixed;z-index:50;background:var(--card,#161b22);border:1px solid var(--line);
+    border-radius:.5rem;padding:.25rem;display:flex;flex-direction:column;min-width:150px;
+    box-shadow:0 8px 24px #0008}
+  .panneau-langue button{background:transparent;border:0;color:var(--text);text-align:left;
+    padding:.45rem .6rem;border-radius:.35rem;cursor:pointer;font:inherit;font-size:.85rem}
+  .panneau-langue button:hover{background:#ffffff12}
+  .panneau-langue button[aria-current=true]{color:var(--blue,#3b82f6);font-weight:600}
+  @media (max-width:700px){ header .who{display:none} header h1{font-size:.9rem} }
+`;
+
+const NOMS_LANGUES = {fr: 'Français', de: 'Deutsch', it: 'Italiano', en: 'English'};
+
+function fermerPanneauLangue() {
+  const p = document.querySelector('.panneau-langue');
+  if (p) p.remove();
+}
+
+// The language choice is stored server-side (it also drives the e-mails) and
+// mirrored in a cookie by `i18n.js`. The button stays hidden while the instance
+// offers a single language.
+function monterLangue(btn) {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (document.querySelector('.panneau-langue')) { fermerPanneauLangue(); return; }
+    const panneau = document.createElement('div');
+    panneau.className = 'panneau-langue';
+    const r = btn.getBoundingClientRect();
+    panneau.style.top = (r.bottom + 6) + 'px';
+    panneau.style.left = Math.max(8, Math.min(r.left, innerWidth - 168)) + 'px';
+    for (const code of ((window.i18n && window.i18n.langues) || [])) {
+      const b = document.createElement('button');
+      b.textContent = NOMS_LANGUES[code] || code;
+      if (window.i18n && code === window.i18n.langue) b.setAttribute('aria-current', 'true');
+      b.onclick = async () => {
+        fermerPanneauLangue();
+        try {
+          await fetch('/api/preferences', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({langue: code}),
+          });
+        } catch (err) { /* the cookie is enough for this visit */ }
+        if (window.i18n) await window.i18n.choisir(code);
+      };
+      panneau.append(b);
+    }
+    document.body.append(panneau);
+  });
+  document.addEventListener('click', fermerPanneauLangue);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerPanneauLangue(); });
+}
+
+// `o.page` is 'conv', 'messages' or 'config'; `o.titre` is the page name shown
+// after the logo; `o.accueil` replaces the plain link back to the list.
+function entete(o) {
+  const h = document.querySelector('header');
+  if (!h) return;
+  if (!document.getElementById('css-entete')) {
+    const st = document.createElement('style');
+    st.id = 'css-entete';
+    st.textContent = CSS_ENTETE;
+    document.head.append(st);
+  }
+  h.innerHTML = '<button id="home" class="home">' + LOGO_SVG + '<h1></h1></button>'
+    + '<button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem">+ Nouveau sujet</button>'
+    + '<a id="messages" class="lien" href="/messages" title="Messages du S.A.V." aria-label="Messages">✉</a>'
+    + '<a id="config" class="lien" href="/config" title="Paramètres du S.A.V." aria-label="Paramètres">⚙</a>'
+    + '<button id="langue" class="lien" style="display:none" title="Langue" aria-label="Langue">'
+    + '<span class="globe" aria-hidden="true">🌐</span></button>'
+    // Mobile back button: kept in the shared header because the list binds it,
+    // and left hidden on the other pages — the logo already goes home.
+    + '<button id="retour" class="lien" style="display:none">← Conversations</button>'
+    + '<span class="who" id="qui"></span>';
+  h.querySelector('h1').textContent = o.titre || 'Bouée';
+
+  // On the list page the return handler is bound by index.html itself (it also
+  // clears the mobile view); elsewhere the logo goes back to the list, plainly.
+  if (o.page !== 'conv') h.querySelector('#home').onclick = () => { location.href = '/'; };
+
+  // The page you are on is marked, and the buttons that would lead nowhere are
+  // neutralised: an active ✉ on /messages is a link to itself.
+  const ici = h.querySelector('#' + (o.page === 'config' ? 'config' : 'messages'));
+  if (o.page && o.page !== 'conv') {
+    ici.setAttribute('aria-current', 'page');
+    ici.addEventListener('click', (e) => e.preventDefault());
+  }
+
+  const nouveau = h.querySelector('#nouveau');
+  if (o.page !== 'conv') nouveau.addEventListener('click', () => { location.href = '/?nouveau=1'; });
+
+  const langue = h.querySelector('#langue');
+  monterLangue(langue);
+
+  // The name and the language list both come from the same call; one fetch for
+  // the three pages instead of a copy on each.
+  fetch('/api/me', {cache: 'no-store'}).then((r) => r.ok ? r.json() : null).then((me) => {
+    if (!me) return;
+    if (typeof me.user === 'string' || me.name) {
+      h.querySelector('#qui').textContent =
+        (me.name || me.user) + (me.agent ? ' · S.A.V.' : '');
+    }
+    if (Array.isArray(me.langues) && me.langues.length > 1) langue.style.display = '';
+  }).catch(() => {});
+}

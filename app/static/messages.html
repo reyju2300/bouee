@@ -48,23 +48,11 @@
 <script src="/ui.js"></script>
 </head>
 <body>
-<header>
-  <a class="home" href="/" title="Toutes les conversations" aria-label="Retour aux conversations">
-    <svg class="logo" viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
-      <circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/>
-      <circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96"
-              stroke-dasharray="8 60" opacity="0.55"/>
-      <g fill="#eef4fa"><rect x="208" y="12" width="96" height="96" rx="10"/>
-      <rect x="208" y="404" width="96" height="96" rx="10"/>
-      <rect x="12" y="208" width="96" height="96" rx="10"/>
-      <rect x="404" y="208" width="96" height="96" rx="10"/></g>
-    </svg>
-    <h1>Bouée — Messages</h1>
-  </a>
-  <a class="retour" href="/">← Conversations</a>
-</header>
+<header></header>
 <main id="zone"><div class="refus">Chargement…</div></main>
 <script>
+// Same header as the conversation list: language, messages, settings, name.
+entete({page: 'messages', titre: 'Bouée — Messages'});
 const $ = (s) => document.querySelector(s);
 let boites = {}, etiquettes = {}, owners = [];
 
