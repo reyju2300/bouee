@@ -243,5 +243,17 @@
  "ce jeton n'a pas le droit de clore": "questo token non può chiudere",
  "la réouverture est désactivée — ouvrez un nouveau sujet": "la riapertura è disattivata — apri una nuova richiesta",
  "étiquette inconnue : ": "etichetta sconosciuta: ",
- "Chargement…": "Caricamento…"
+ "Chargement…": "Caricamento…",
+ "photo vide": "foto vuota",
+ "photo trop lourde": "foto troppo pesante",
+ "format d'image non reconnu": "formato immagine non riconosciuto",
+ "photo inconnue": "foto sconosciuta",
+ "photo déjà jointe": "foto già allegata",
+ "photo absente": "foto assente",
+ "photos indisponibles": "foto non disponibili",
+ "Photo": "Foto",
+ "Ajouter une photo": "Aggiungi una foto",
+ "Retirer la photo": "Rimuovi la foto",
+ "Le fichier n’est pas une image": "Il file non è un’immagine",
+ "Photo trop lourde (4 Mo maximum)": "Foto troppo pesante (massimo 4 MB)"
 }

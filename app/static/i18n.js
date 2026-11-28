@@ -72,7 +72,9 @@
   function traiterElement(el) {
     if (!el.getAttribute) return;
     let memo = origineAttr.get(el);
-    for (const attr of ['placeholder', 'title', 'aria-label']) {
+    // `alt` belongs here: a photo's alternative text is read in the language
+    // of the page, and only the attribute list was missing.
+    for (const attr of ['placeholder', 'title', 'aria-label', 'alt']) {
       const v = el.getAttribute(attr);
       if (!v || !v.trim()) continue;
       if (!memo) { memo = {}; origineAttr.set(el, memo); }
@@ -91,7 +93,7 @@
     let n;
     while ((n = marcheur.nextNode())) traiterTexte(n);
     if (racine.querySelectorAll) {
-      racine.querySelectorAll('[placeholder],[title],[aria-label]')
+      racine.querySelectorAll('[placeholder],[title],[aria-label],[alt]')
         .forEach(traiterElement);
     }
   }

@@ -2,6 +2,7 @@
 # Restore an encrypted Bouée backup.
 #
 #   ./bouee-restauration.sh <archive.db.age> [--vers /path/to/bouee.db]
+#   ./bouee-restauration.sh <archive.pieces.tar.age> [--vers-pieces /path/to/pieces]
 #
 # Without `--vers`, the script only CHECKS: it decrypts into a temporary folder,
 # verifies integrity, schema and row counts, then discards. That is the step to
@@ -16,9 +17,18 @@ set -euo pipefail
 
 ARCHIVE="${1:-}"
 CIBLE=""
-if [ "${2:-}" = "--vers" ]; then CIBLE="${3:-}"; fi
+CIBLE_PIECES=""
+case "${2:-}" in
+    --vers) CIBLE="${3:-}" ;;
+    --vers-pieces) CIBLE_PIECES="${3:-}" ;;
+esac
+MODE_PIECES=0
+case "$ARCHIVE" in
+    *.pieces.tar.age) MODE_PIECES=1 ;;
+esac
 if [ -z "$ARCHIVE" ] || [ ! -f "$ARCHIVE" ]; then
     echo "Usage: $0 <archive.db.age> [--vers /path/to/bouee.db]" >&2
+    echo "       $0 <archive.pieces.tar.age> [--vers-pieces /path/to/pieces]" >&2
     exit 1
 fi
 
@@ -42,10 +52,53 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 echo "Decrypting…"
-if ! "$AGE_BIN" -d -i "$IDENT" -o "$TMP/bouee.db" "$ARCHIVE" 2>"$TMP/err"; then
+CIBLE_TMP="$TMP/bouee.db"
+[ "$MODE_PIECES" = "1" ] && CIBLE_TMP="$TMP/pieces.tar.gz"
+if ! "$AGE_BIN" -d -i "$IDENT" -o "$CIBLE_TMP" "$ARCHIVE" 2>"$TMP/err"; then
     echo "ERROR: decryption failed." >&2
     sed 's/^/  /' "$TMP/err" >&2
     exit 1
+fi
+
+# ---- photos -------------------------------------------------------------
+# A photo archive is checked and installed on its own: it has no schema, only
+# files. It is restored into the folder that CONTAINS `pieces/`, because the
+# archive carries that name — the tree is then identical to the original.
+if [ "$MODE_PIECES" = "1" ]; then
+    python3 - "$CIBLE_TMP" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1], "r:gz") as t:
+    membres = [m for m in t.getmembers() if m.isfile()]
+    octets = sum(m.size for m in membres)
+    noms = [m.name for m in membres]
+    if not membres:
+        sys.exit("  empty archive")
+    mauvais = [n for n in noms
+               if not n.startswith("pieces/") or ".." in n.split("/")]
+    if mauvais:
+        sys.exit(f"  refused: {len(mauvais)} path(s) outside `pieces/` — {mauvais[:2]}")
+print(f"  {len(membres)} photo(s) · {octets // 1024} KiB · chemins dans `pieces/`")
+PY
+    if [ -z "$CIBLE_PIECES" ]; then
+        echo "Check passed. Nothing was installed (no --vers-pieces)."
+        exit 0
+    fi
+    mkdir -p "$CIBLE_PIECES"
+    if [ -n "$(ls -A "$CIBLE_PIECES" 2>/dev/null)" ]; then
+        HORO_P="$(date +%Y%m%d-%H%M%S)"
+        mv "$CIBLE_PIECES" "$CIBLE_PIECES.avant-restauration-$HORO_P"
+        mkdir -p "$CIBLE_PIECES"
+        echo "Previous photos kept as: $CIBLE_PIECES.avant-restauration-$HORO_P"
+    fi
+    tar -xzf "$CIBLE_TMP" -C "$CIBLE_PIECES"
+    # The container writes as uid 10001: a folder restored as root would make
+    # the first upload fail, exactly like the database without its chown.
+    if [ "$(id -u)" = "0" ]; then
+        chown -R 10001:10001 "$CIBLE_PIECES" 2>/dev/null || true
+    fi
+    echo "Photos installed in: $CIBLE_PIECES/pieces"
+    echo "Restart the application, then check /health."
+    exit 0
 fi
 
 echo "Checking…"

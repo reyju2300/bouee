@@ -165,7 +165,9 @@ Variable, die den Dateipfad nennt.
 
 ## 7. Sichern und wiederherstellen
 
-Alles liegt in `data/bouee.db`, im WAL-Modus. Die Sicherung wird **mit age verschlüsselt**: nur der
+Alles liegt in `data/bouee.db`, im WAL-Modus. Die Ausnahme sind angehängte Fotos: ihre Bytes liegen
+in `data/pieces/`, außerhalb der Datenbank, und werden getrennt archiviert
+(`bouee-<date>.pieces.tar.age`). Die Sicherung wird **mit age verschlüsselt**: nur der
 öffentliche Schlüssel bleibt auf dem Server, der private lebt in einem Tresor, außerhalb des NAS. Das
 ist die einzige Anordnung, die auch das Szenario „das NAS verschwindet" abdeckt — sonst verbrennt der
 Schlüssel mit der Sicherung.
@@ -419,7 +421,8 @@ Beispiel einer Prometheus-Konfiguration:
 - Kein Passwort, kein Konto, kein 2FA: das ist Aufgabe des Proxys.
 - Keine **eingehende** Mail: ein Fall entsteht nicht durch Schreiben an eine Adresse. Mails gehen
   hinaus, sie kommen nicht herein.
-- Keine Verschlüsselung der Datenbank: die Nachrichten liegen im Klartext in der SQLite-Datei.
+- Keine Verschlüsselung der Datenbank: die Nachrichten liegen im Klartext in der SQLite-Datei, die
+  Fotos im Klartext in `data/pieces/`.
 - Kein direkter Kanal zwischen zwei Nutzern: alles läuft über ein Postfach.
 
 Diese Entscheidungen werden dokumentiert statt umgangen — sie hinzuzufügen würde das Sicherheitsmodell

@@ -158,7 +158,9 @@ backups. Use a Docker secret mounted on `/run/secrets/…` and a variable holdin
 
 ## 7. Backing up and restoring
 
-Everything lives in `data/bouee.db`, in WAL mode. The backup is **encrypted with age**: only the
+Everything lives in `data/bouee.db`, in WAL mode. The exception is attached photos: their bytes
+live in `data/pieces/`, outside the database, and are archived separately
+(`bouee-<date>.pieces.tar.age`). The backup is **encrypted with age**: only the
 public key stays on the server, the private key lives in a vault, off the NAS. That is the only
 arrangement that also covers the "the NAS disappears" scenario — otherwise the key burns with the
 backup.
@@ -409,7 +411,8 @@ Example Prometheus scrape config:
 - No password, no account, no 2FA: that is the proxy's job.
 - No **inbound** mail: you cannot open a case by writing to an address. Mail goes out, it does not
   come in.
-- No database encryption: messages sit in clear text inside the SQLite file.
+- No database encryption: messages sit in clear text inside the SQLite file, and photos in clear
+  text in `data/pieces/`.
 - No direct channel between two users: everything goes through a box.
 
 These choices are documented rather than worked around — adding them would change the security

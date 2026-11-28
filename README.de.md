@@ -33,9 +33,10 @@ muss die Anfragen sehen und beantworten können.**
 - **Die Identität kommt von anderswo.** Bouée verwaltet weder Passwort noch Sitzung noch
   Registrierung: es liest die Kopfzeilen, die dein Authentifizierungs-Proxy setzt (Authelia,
   authentik, oauth2-proxy, Keycloak). Kein zusätzliches Verzeichnis zu pflegen.
-- **Eine einzige Datei zu sichern.** `bouee.db` — im laufenden Betrieb sicherbar, mit `age`
+- **Eine Datenbank, dazu die Fotos.** `bouee.db` — im laufenden Betrieb sicherbar, mit `age`
   verschlüsselbar: öffentlicher Schlüssel auf dem Server, privater Schlüssel nirgends auf dem
-  Server.
+  Server. Angehängte Fotos liegen außerhalb der Datenbank, in `data/pieces/`, und bekommen ihre
+  eigene verschlüsselte Sicherung.
 - **Vier Sprachen**, Oberfläche und E-Mail: Französisch, Deutsch, Italienisch, Englisch. Jede
   Person wählt ihre, und erhält Post in dieser Sprache.
 - **Es dockt an, was du schon betreibst**: einbettbare Ansichten für ein Dashboard, optionaler
@@ -45,17 +46,18 @@ muss die Anfragen sehen und beantworten können.**
 
 | | |
 |---|---|
-| Dienstcode | 2 375 Zeilen, eine Datei, kommentiert |
+| Dienstcode | 2 674 Zeilen, eine Datei, kommentiert |
 | Arbeitsspeicher im Ruhezustand | **26 MB** |
 | Leere Datenbank | **92 KB**, eine SQLite-Datei |
 | Python-Abhängigkeiten | **0** (12 Importe, alle Standardbibliothek) |
 | Sprachen | 4 (FR, DE, IT, EN) |
-| Test-Zusicherungen | **384** |
+| Test-Zusicherungen | **471** |
 
 ## Funktionen
 
 **Für die schreibende Person**
 - einen Fall eröffnen: Betreff, Etikett, Nachricht
+- ein Foto anhängen: im Browser verkleinert, EXIF entfernt, höchstens 4 MiB
 - automatische Empfangsbestätigung beim Eröffnen
 - die eigenen Gespräche verfolgen, zurückkehren, antworten
 - ein Gespräch per Suche wiederfinden, Archiv eingeschlossen
@@ -84,7 +86,8 @@ muss die Anfragen sehen und beantworten können.**
 
 Lieber vor der Installation gesagt:
 
-- **keine Anhänge**, keine Bilder, keine Formatierung: reiner Text
+- **keine Anhänge außer Fotos**: JPEG, PNG und WebP, 4 MiB, im Browser verkleinert; keine anderen
+  Dateien, keine Formatierung
 - **kein Konto, kein Passwort**: ein Authentifizierungs-Proxy muss davor stehen — das ist ein
   Baustein, kein eigenständiges Produkt
 - **keine eingehende Mail**: ein Fall entsteht nicht durch Schreiben an eine Adresse; Mails gehen
@@ -122,6 +125,7 @@ erreichbaren Instanz aktiv sein: er gewährt Zugang ohne Authentifizierung.
 ![Die Seite der Person — ihre eigenen Fälle](captures/1-utilisateur.png)
 ![Die Seite des Supports — eine Liste, alle Fälle](captures/2-sav.png)
 ![Einstellungen, auf Französisch](captures/3-config-fr.png)
+![Ein an das Gespräch angehängtes Foto](captures/4-photo.png)
 
 ## Sprachen
 

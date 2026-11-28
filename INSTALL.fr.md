@@ -168,7 +168,9 @@ lisible par les scripts et copié dans les sauvegardes. Utilisez un secret Docke
 
 ## 7. Sauvegarder et restaurer
 
-Tout tient dans `data/bouee.db`, en mode WAL. La sauvegarde est **chiffrée avec age** :
+Tout tient dans `data/bouee.db`, en mode WAL. L'exception, ce sont les photos jointes : leurs octets
+vivent dans `data/pieces/`, hors de la base, et sont archivés à part
+(`bouee-<date>.pieces.tar.age`). La sauvegarde est **chiffrée avec age** :
 seule la clé publique reste sur le serveur, la clé privée vit dans un coffre-fort, hors du
 NAS. C'est la seule disposition qui protège aussi le scénario « le NAS disparaît » — sinon
 la clé brûle avec la sauvegarde.
@@ -426,7 +428,8 @@ Exemple de saisie Prometheus :
 - Pas de mot de passe, pas de compte, pas de 2FA : c'est le travail du proxy.
 - Pas de **mail entrant** : on ne crée pas un cas en écrivant à une adresse. Les mails sortent,
   ils n'entrent pas.
-- Pas de chiffrement de la base : les messages sont en clair dans le fichier SQLite.
+- Pas de chiffrement de la base : les messages sont en clair dans le fichier SQLite, et les photos
+  en clair dans `data/pieces/`.
 - Pas de canal direct entre deux utilisateurs : tout passe par un guichet.
 
 Ces choix sont documentés plutôt que contournés — les ajouter changerait le modèle de

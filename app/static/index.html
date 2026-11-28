@@ -58,6 +58,21 @@
        background:var(--card);white-space:pre-wrap;word-wrap:break-word}
   .msg.moi{align-self:flex-end;background:var(--mine);border:1px solid #0a84ff55}
   .msg .meta{font-size:.68rem;color:var(--muted);margin-top:.3rem;display:flex;gap:.4rem;align-items:center}
+  /* A photo in the thread: a thumbnail, openable in full size. The click
+     target stays small enough not to swallow the thread on a phone. */
+  .msg a.piece{display:block;margin:.15rem 0 .35rem;line-height:0}
+  .msg img.piece{max-width:min(320px,72vw);max-height:40vh;border-radius:.5rem;
+                 border:1px solid var(--line);object-fit:cover;cursor:zoom-in}
+  /* The photo waiting to be sent: visible, dismissible, never sent by surprise. */
+  #apercu{display:none;position:absolute;bottom:100%;left:.8rem;margin-bottom:.4rem;
+          background:#1b1b1b;border:1px solid var(--line);border-radius:.6rem;padding:.4rem;
+          box-shadow:0 6px 20px #0009;align-items:flex-start;gap:.4rem}
+  #apercu img{height:88px;border-radius:.4rem;display:block}
+  #apercu button{background:transparent;border:0;color:var(--muted);font-size:1rem;cursor:pointer}
+  /* The paper clip is an inline SVG, not an emoji: the browser's font showed
+     the pictogram as a hollow square (measured 2026-11-28). */
+  #joindre{display:flex;align-items:center;justify-content:center;padding:.55rem .6rem;
+           cursor:pointer}
   /* Delivery receipt: this is not a reply from support, and it must read
      as such — dotted border, muted text, never the colour of real replies. */
   .msg.auto{align-self:flex-start;background:transparent;border:1px dashed var(--line);color:var(--muted)}
@@ -177,6 +192,14 @@
     </div>
     <div id="flux"><div id="vide">Choisis une conversation.</div></div>
     <form id="f" style="display:none">
+      <div id="apercu"><img id="apercuImg" alt=""><button type="button" id="retirerPhoto"
+        aria-label="Retirer la photo" title="Retirer la photo">✕</button></div>
+      <input type="file" id="fichier" accept="image/*" hidden>
+      <button type="button" id="joindre" class="lien" aria-label="Ajouter une photo"
+        title="Ajouter une photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"><path d="M21.4 11.05 12.25 20.2a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5
+        3.5 0 1 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78"/></svg></button>
       <textarea id="corps" placeholder="Écris ton message…" maxlength="4000"></textarea>
       <button id="envoyer" class="primary">Envoyer</button>
     </form>
@@ -194,12 +217,21 @@ let boites = {}, etiquettes = {};
 const fluxEl = () => $('#flux');
 const procheBas = () => { const f = fluxEl(); return f.scrollHeight - f.scrollTop - f.clientHeight < 80; };
 const allerEnBas = (doux) => { fluxEl().scrollTo({top: fluxEl().scrollHeight, behavior: doux ? 'smooth' : 'auto'}); };
+// A photo has no size before it is loaded: the thread grew AFTER the scroll, and
+// the last bubble stayed cut off under the composer (measured 2026-11-28). One
+// flag, set by real scrolling, decides whether a late growth scrolls again —
+// and stays false as soon as the reader has gone back up.
+let colleBas = true;
+fluxEl().addEventListener('scroll', () => { colleBas = procheBas(); });
 const heure = (ts) => new Date(ts * 1000).toLocaleString('fr-CH',
   {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
 
 // `texte` is the former name of the shared helper; it is used about fifty
 // times here, the alias avoids rewriting the page.
 const texte = el;
+// Translation of a string built by script or passed to an attribute.
+// `i18n.js` translates the DOM; it does not see our `alert()` nor `alt`.
+const T = (s, v) => (window.i18n && window.i18n.T) ? window.i18n.T(s, v) : s;
 
 function etiquette(id) {
   const e = texte('span', 'etq ' + id, (etiquettes[id] || id || '—'));
@@ -208,7 +240,24 @@ function etiquette(id) {
 
 function bulle(m) {
   const d = texte('div', 'msg' + (m.mine ? ' moi' : '') + (m.auto ? ' auto' : ''));
-  d.append(texte('div', '', m.body));                    // never innerHTML
+  if (m.piece) {
+    // The image is served by the application, which replays the access check:
+    // the folder on disk is storage, never a public path. The link opens the
+    // original in a new tab — the thumbnail is 1600 px wide at most.
+    const a = document.createElement('a');
+    a.className = 'piece'; a.href = '/api/pieces/' + m.piece;
+    a.target = '_blank'; a.rel = 'noopener';
+    const img = document.createElement('img');
+    img.className = 'piece'; img.src = a.href; img.loading = 'lazy';
+    // The French key, not T('Photo'): `i18n.js` translates `alt` and
+    // remembers the original by node. Calling T() here would freeze the
+    // already-translated value as if it were the original.
+    img.alt = 'Photo';
+    img.addEventListener('load', () => { if (colleBas) allerEnBas(false); });
+    a.append(img);
+    d.append(a);
+  }
+  if (m.body) d.append(texte('div', '', m.body));        // never innerHTML
   const meta = texte('div', 'meta');
   if (m.auto) {
     meta.append(texte('span', '', 'Accusé automatique · ' + heure(m.created_at)));
@@ -544,6 +593,61 @@ async function chargerAnnonces() {
 $('#nouveau').onclick = () => ecranCreation();
 $('#retour').onclick = retourListe;
 
+// ---------- photo ---------------------------------------------------------
+// The browser is the only place that can resize: the server has no image
+// library (zero dependency), and a phone photo of 3 to 5 MB would be refused by
+// the 5 MB body limit of Traefik. Downscaling to 1600 px also drops EXIF/GPS —
+// a support thread has no reason to carry the coordinates of a home.
+const MAX_PHOTO = 4 * 1024 * 1024;
+let pieceEnAttente = null;     // {blob, url}
+
+function chargerImage(f) {
+  return new Promise((ok, ko) => {
+    const u = URL.createObjectURL(f);
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => { URL.revokeObjectURL(u); ko(new Error(T('Le fichier n’est pas une image'))); };
+    i.src = u;
+  });
+}
+
+async function reduire(f) {
+  const img = await chargerImage(f);
+  const long = Math.max(img.naturalWidth, img.naturalHeight);
+  const k = long > 1600 ? 1600 / long : 1;          // never enlarged
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * k));
+  c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+  if (!blob) throw new Error(T('Le fichier n’est pas une image'));
+  return blob;
+}
+
+$('#joindre').onclick = () => $('#fichier').click();
+$('#fichier').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';          // same file twice in a row must still register
+  if (!f) return;
+  try {
+    if (!/^image\//.test(f.type)) throw new Error(T('Le fichier n’est pas une image'));
+    const blob = await reduire(f);
+    if (blob.size > MAX_PHOTO) throw new Error(T('Photo trop lourde (4 Mo maximum)'));
+    retirerPhoto();
+    pieceEnAttente = {blob, url: URL.createObjectURL(blob)};
+    $('#apercuImg').src = pieceEnAttente.url;
+    $('#apercu').style.display = 'flex';
+  } catch (err) { alert(err.message); }
+});
+
+function retirerPhoto() {
+  if (pieceEnAttente) URL.revokeObjectURL(pieceEnAttente.url);
+  pieceEnAttente = null;
+  $('#apercu').style.display = 'none';
+  $('#apercuImg').removeAttribute('src');
+}
+$('#retirerPhoto').onclick = retirerPhoto;
+
 // Send lock. Disabling the button was not enough: the Enter key
 // calls `requestSubmit()`, which triggers the form despite the disabled
 // button. Three quick presses sent three times (2026-11-27).
@@ -552,15 +656,27 @@ $('#f').addEventListener('submit', async (e) => {
   e.preventDefault();
   const corps = $('#corps'), btn = $('#envoyer');
   const val = corps.value.trim();
-  if (!val || !courant || envoiEnCours) return;
+  if ((!val && !pieceEnAttente) || !courant || envoiEnCours) return;
   envoiEnCours = true;
   btn.disabled = true;
   corps.readOnly = true;      // the wait is visible: the field no longer accepts typing
   try {
+    let ref = null;
+    if (pieceEnAttente) {
+      // The photo goes first: the message then carries only its reference, so
+      // a failed image never leaves a bubble pointing at nothing.
+      const r = await fetch('/api/conversations/' + courant + '/piece',
+        {method: 'POST', headers: {'Content-Type': 'application/octet-stream'},
+         body: pieceEnAttente.blob});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || ('erreur ' + r.status));
+      ref = j.ref;
+    }
     await api('/api/conversations/' + courant + '/messages',
-      {method: 'POST', body: JSON.stringify({body: val})});
+      {method: 'POST', body: JSON.stringify(ref ? {body: val, piece: ref} : {body: val})});
     corps.value = '';
     autoHauteur(corps);
+    if (ref) retirerPhoto();
     forcerBas = true;
     await charger();
     rafraichirListe();

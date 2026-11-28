@@ -33,8 +33,9 @@ need to see the requests and answer them.**
 - **Identity comes from elsewhere.** Bouée handles no password, no session, no sign-up: it reads
   the headers set by your authentication proxy (Authelia, authentik, oauth2-proxy, Keycloak). No
   extra directory to maintain.
-- **One file to back up.** `bouee.db` — hot-backup safe, encryptable with `age`: public key on the
-  server, private key nowhere on the server.
+- **One database file, plus the photos.** `bouee.db` — hot-backup safe, encryptable with `age`:
+  public key on the server, private key nowhere on the server. Attached photos live outside the
+  database, in `data/pieces/`, and get their own encrypted archive.
 - **Four languages**, interface and e-mail: French, German, Italian, English. Each person picks
   theirs, and receives mail in that language.
 - **It plugs into what you already run**: embeddable views for a dashboard, an optional Prometheus
@@ -44,17 +45,18 @@ need to see the requests and answer them.**
 
 | | |
 |---|---|
-| Service code | 2,375 lines, one file, commented |
+| Service code | 2,674 lines, one file, commented |
 | Memory at rest | **26 MB** |
 | Empty database | **92 KB**, a single SQLite file |
 | Python dependencies | **0** (12 imports, all standard library) |
 | Languages | 4 (FR, DE, IT, EN) |
-| Test assertions | **384** |
+| Test assertions | **471** |
 
 ## Features
 
 **For the person writing**
 - open a case: subject, label, message
+- attach a photo: resized in the browser, EXIF stripped, 4 MiB maximum
 - automatic acknowledgement on opening
 - follow their conversations, come back, reply
 - find an exchange by search, archives included
@@ -83,7 +85,8 @@ need to see the requests and answer them.**
 
 Better to say it before you install it:
 
-- **no attachments**, no images, no rich formatting: plain text
+- **no attachments other than photos**: JPEG, PNG and WebP, 4 MiB, resized in the browser; no other
+  files, no rich formatting
 - **no account, no password**: you need an authentication proxy in front — this is a component, not
   a standalone product
 - **no inbound mail**: you cannot open a case by writing to an address; mail goes out, it does not
@@ -120,6 +123,7 @@ internet: it grants access without authentication.
 ![The person's side — their own cases](captures/1-utilisateur.png)
 ![The support side — one list, every case](captures/2-sav.png)
 ![Settings, shown in French](captures/3-config-fr.png)
+![A photo attached to the thread](captures/4-photo.png)
 
 ## Languages
 

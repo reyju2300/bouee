@@ -166,7 +166,9 @@ il percorso.
 
 ## 7. Salvare e ripristinare
 
-Tutto sta in `data/bouee.db`, in modalità WAL. Il backup è **cifrato con age**: solo la chiave pubblica
+Tutto sta in `data/bouee.db`, in modalità WAL. L'eccezione sono le foto allegate: i loro byte stanno
+in `data/pieces/`, fuori dal database, e vengono archiviati a parte
+(`bouee-<date>.pieces.tar.age`). Il backup è **cifrato con age**: solo la chiave pubblica
 resta sul server, la chiave privata vive in una cassaforte, fuori dal NAS. È l'unica disposizione che
 copre anche lo scenario «il NAS sparisce» — altrimenti la chiave brucia con il backup.
 
@@ -416,7 +418,8 @@ Esempio di configurazione Prometheus:
 
 - Nessuna password, nessun account, nessun 2FA: è il lavoro del proxy.
 - Nessuna mail **in entrata**: un caso non nasce scrivendo a un indirizzo. Le mail escono, non entrano.
-- Nessuna cifratura del database: i messaggi sono in chiaro nel file SQLite.
+- Nessuna cifratura del database: i messaggi sono in chiaro nel file SQLite, e le foto in chiaro
+  in `data/pieces/`.
 - Nessun canale diretto fra due utenti: tutto passa da una casella.
 
 Queste scelte sono documentate invece che aggirate — aggiungerle cambierebbe il modello di sicurezza,

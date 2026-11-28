@@ -243,5 +243,17 @@
  "ce jeton n'a pas le droit de clore": "ce jeton n'a pas le droit de clore",
  "la réouverture est désactivée — ouvrez un nouveau sujet": "la réouverture est désactivée — ouvrez un nouveau sujet",
  "étiquette inconnue : ": "étiquette inconnue : ",
- "Chargement…": "Chargement…"
+ "Chargement…": "Chargement…",
+ "photo vide": "photo vide",
+ "photo trop lourde": "photo trop lourde",
+ "format d'image non reconnu": "format d'image non reconnu",
+ "photo inconnue": "photo inconnue",
+ "photo déjà jointe": "photo déjà jointe",
+ "photo absente": "photo absente",
+ "photos indisponibles": "photos indisponibles",
+ "Photo": "Photo",
+ "Ajouter une photo": "Ajouter une photo",
+ "Retirer la photo": "Retirer la photo",
+ "Le fichier n’est pas une image": "Le fichier n’est pas une image",
+ "Photo trop lourde (4 Mo maximum)": "Photo trop lourde (4 Mo maximum)"
 }
