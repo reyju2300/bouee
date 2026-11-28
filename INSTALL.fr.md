@@ -269,6 +269,20 @@ première écriture. Vérifier ensuite `/health`.
 Le schéma est versionné (`PRAGMA user_version`) et migré automatiquement au démarrage :
 restaurer une vieille base est le chemin normal, pas une exception.
 
+### 7.5 Restaurer les photos
+
+L'archive des photos se restaure séparément, dans son propre dossier — jamais par-dessus la base :
+
+```bash
+docker compose stop bouee
+./outils/bouee-restauration.sh /chemin/bouee-2026-11-26_2030.pieces.tar.age --vers-pieces data/pieces
+docker compose start bouee
+```
+
+Le script reconnaît le suffixe `.pieces.tar.age`, **refuse tout chemin hors de `pieces/`** et
+rétablit le propriétaire (uid 10001). Restaurer la base seule reste valable : les fils reviennent,
+et une photo dont le fichier manque répond 404 — le fil reste lisible.
+
 ## 8. Mettre à jour
 
 ```bash

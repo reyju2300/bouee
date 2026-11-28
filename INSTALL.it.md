@@ -264,6 +264,20 @@ scrittura. Controllare poi `/health`.
 Lo schema è versionato (`PRAGMA user_version`) e migrato automaticamente all'avvio: ripristinare un
 vecchio database è il percorso normale, non un'eccezione.
 
+### 7.5 Ripristinare le foto
+
+L'archivio delle foto si ripristina separatamente, nella propria cartella — mai sopra il database:
+
+```bash
+docker compose stop bouee
+./outils/bouee-restauration.sh /percorso/bouee-2026-11-26_2030.pieces.tar.age --vers-pieces data/pieces
+docker compose start bouee
+```
+
+Lo script riconosce il suffisso `.pieces.tar.age`, **rifiuta qualsiasi percorso fuori da `pieces/`**
+e ripristina il proprietario (uid 10001). Ripristinare solo il database resta valido: le
+conversazioni tornano, e una foto senza file risponde 404 — la conversazione resta leggibile.
+
 ## 8. Aggiornare
 
 ```bash

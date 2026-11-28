@@ -264,6 +264,21 @@ beim ersten Schreiben. Danach `/health` prüfen.
 Das Schema ist versioniert (`PRAGMA user_version`) und wird beim Start automatisch migriert: eine
 alte Datenbank wiederherstellen ist der normale Weg, keine Ausnahme.
 
+### 7.5 Fotos wiederherstellen
+
+Die Foto-Sicherung wird getrennt wiederhergestellt, in ihren eigenen Ordner — nie über die
+Datenbank:
+
+```bash
+docker compose stop bouee
+./outils/bouee-restauration.sh /pfad/bouee-2026-11-26_2030.pieces.tar.age --vers-pieces data/pieces
+docker compose start bouee
+```
+
+Das Skript erkennt das Suffix `.pieces.tar.age`, **lehnt jeden Pfad außerhalb von `pieces/` ab** und
+stellt den Eigentümer wieder her (uid 10001). Die Datenbank allein wiederherzustellen bleibt gültig:
+die Gespräche kommen zurück, und ein Foto ohne Datei antwortet mit 404 — das Gespräch bleibt lesbar.
+
 ## 8. Aktualisieren
 
 ```bash

@@ -257,6 +257,20 @@ first write. Check `/health` afterwards.
 The schema is versioned (`PRAGMA user_version`) and migrated automatically at start-up: restoring an
 old database is the normal path, not an exception.
 
+### 7.5 Restoring the photos
+
+The photo archive is restored separately, into its own folder — never over the database:
+
+```bash
+docker compose stop bouee
+./outils/bouee-restauration.sh /path/bouee-2026-11-26_2030.pieces.tar.age --vers-pieces data/pieces
+docker compose start bouee
+```
+
+The script recognises the `.pieces.tar.age` suffix, **refuses any path outside `pieces/`**, and
+restores ownership (uid 10001). Restoring the database alone stays valid: the threads come back,
+and a photo whose file is missing answers 404 — the thread stays readable.
+
 ## 8. Updating
 
 ```bash
