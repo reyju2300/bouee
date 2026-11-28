@@ -130,6 +130,11 @@ const ICONE_ENV = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" s
 const ICONE_GLOBE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
 
 const CSS_ENTETE = `
+/* The header owns its geometry: pages carry their own button{...} rules (the
+   support page sets margin-top:1rem for its form) and they must not reach the
+   buttons up here — that pushed #home and + Nouveau sujet 16px down there. */
+header button,header a{margin:0}
+
   header .home{display:flex;align-items:center;gap:.55rem;color:inherit;text-decoration:none;
     background:transparent;border:0;padding:.25rem .4rem;border-radius:.4rem;cursor:pointer;font:inherit}
   header .home:hover{background:#ffffff10}
