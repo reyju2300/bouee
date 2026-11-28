@@ -121,12 +121,12 @@
 
   <figure class="film">
     <video controls autoplay muted loop playsinline poster="capture.png"
-           aria-label="Bouée in use — 18 seconds">
+           aria-label="Bouée in use — 29 seconds">
       <source src="bouee-demo.mp4" type="video/mp4">
     </video>
     <figcaption
-      data-en="18 seconds: replying to a case, then switching the whole interface to French."
-      data-fr="18 secondes : répondre à un cas, puis basculer toute l'interface en français.">18 seconds: replying to a case, then switching the whole interface to French.</figcaption>
+      data-en="29 seconds: replying to a case, attaching a photo, then switching the whole interface to French."
+      data-fr="29 secondes : répondre à un cas, joindre une photo, puis basculer toute l'interface en français.">29 seconds: replying to a case, attaching a photo, then switching the whole interface to French.</figcaption>
   </figure>
 
   <h2 data-en="Why it is small" data-fr="Pourquoi c'est petit"></h2>
@@ -177,17 +177,24 @@
       </a>
       <figcaption data-en="Settings — en français" data-fr="Les réglages — en français">Settings — en français</figcaption>
     </figure>
+    <figure>
+      <a href="4-photo.png" target="_blank" rel="noopener">
+        <img src="4-photo.png" loading="lazy"
+             data-alt-en="A photo attached to a case, resized in the browser."
+             data-alt-fr="Une photo jointe à un cas, redimensionnée dans le navigateur."
+             alt="A photo attached to a case, resized in the browser.">
+      </a>
+      <figcaption data-en="A photo in the thread" data-fr="Une photo dans le fil">A photo in the thread</figcaption>
+    </figure>
   </div>
 
   <h2 data-en="Run it" data-fr="Le lancer"></h2>
-<pre><code>git clone https://codeberg.org/reyju/bouee
-docker build -t bouee:demo bouee/app
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:demo</code></pre>
+<pre><code>docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest</code></pre>
 
   <div class="chiffres">
-    <div class="chiffre"><strong>2 400</strong><span data-en="lines of Python" data-fr="lignes de Python">lines of Python</span></div>
+    <div class="chiffre"><strong>2 674</strong><span data-en="lines of Python" data-fr="lignes de Python">lines of Python</span></div>
     <div class="chiffre"><strong>0</strong><span data-en="external packages" data-fr="paquet externe">external packages</span></div>
-    <div class="chiffre"><strong>403</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
+    <div class="chiffre"><strong>471</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
     <div class="chiffre"><strong>MIT</strong><span data-en="license" data-fr="licence">license</span></div>
   </div>
 
