@@ -257,5 +257,6 @@
  "Le fichier n’est pas une image": "Il file non è un’immagine",
  "Photo trop lourde (4 Mo maximum)": "Foto troppo pesante (massimo 4 MB)",
  "Un chemin ne donne pas accès au fichier : utilise le trombone, ou colle l’image elle-même.": "Un percorso non dà accesso al file: usa la graffetta, oppure incolla l'immagine stessa.",
- "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.": "La conversazione è aperta, ma la foto non è stata allegata: riprova dalla conversazione."
+ "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.": "La conversazione è aperta, ma la foto non è stata allegata: riprova dalla conversazione.",
+ "message automatique": "messaggio automatico"
 }

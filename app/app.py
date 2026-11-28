@@ -1348,6 +1348,10 @@ class Handler(BaseHTTPRequestHandler):
          lambda s, i, c, q: s.post_piece(i, c[0]), None),
         ("POST", ("api", "conversations", None, "messages"),
          lambda s, i, c, q: s.post_message(i, c[0]), None),
+        # A photo sent while opening a case: it is uploaded to the conversation,
+        # then hung on the message that already exists.
+        ("POST", ("api", "conversations", None, "messages", None, "piece"),
+         lambda s, i, c, q: s.rattacher_piece(i, c[0], c[1]), None),
         ("POST", ("api", "conversations", None, "close"),
          lambda s, i, c, q: s.set_status(i, c[0], "closed"), None),
         # Labels: a usage setting, reserved to the support team. The list stays
@@ -2132,7 +2136,7 @@ class Handler(BaseHTTPRequestHandler):
                 (cid, ident["name"] or ident["user"], "sav", 0, topic, corps, now))
         notifier_mail_async(cid, cur_msg.lastrowid, "sav", False, corps)
         log("normal", f"sujet ouvert par {ident['user']} pour {owner} : {sujet!r}")
-        return self._json(201, {"ok": True, "id": cid})
+        return self._json(201, {"ok": True, "id": cid, "msg_id": cur_msg.lastrowid})
 
     # ---------- labels ---------------------------------------------------
     def importer_topics(self):
@@ -2327,7 +2331,8 @@ class Handler(BaseHTTPRequestHandler):
             log("normal", f"ouverture de cas refusée : {type(e).__name__}: {e}")
             return self._json(503, {"error": "Service momentanément indisponible, "
                                              "réessayez dans un instant."})
-        return self._json(201, {"ok": True, "id": conv_id, "accuse": accuse})
+        return self._json(201, {"ok": True, "id": conv_id, "msg_id": msg_id,
+                                "accuse": accuse})
 
     # ---------- photos -----------------------------------------------------
     def post_piece(self, ident, conv_id):
@@ -2421,6 +2426,53 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(raw)
+
+    def rattacher_piece(self, ident, conv_id, msg_id):
+        """Attaches an uploaded photo to a message that already exists.
+
+        Opening a case writes its first message before any photo can be sent:
+        the photo route needs a conversation id, so the picture arrived as a
+        *second* message and the request was split in two. This route puts it
+        back where it belongs, on the message that already carries the text.
+
+        No mail is sent: the first message was already notified, and the
+        notification table would refuse a second one for the same message.
+        """
+        if not (str(conv_id).isdigit() and str(msg_id).isdigit()):
+            return self._json(404, {"error": "not found"})
+        conv_id, msg_id = int(conv_id), int(msg_id)
+        data = self._corps()
+        if data is None:
+            return self._json(400, {"error": "format invalide"})
+        ref = str(data.get("piece") or "").strip()
+        if not re.fullmatch(r"[0-9a-f]{32}", ref):
+            return self._json(400, {"error": "photo inconnue"})
+        with tx() as conn:
+            conv = self._conv(conn, conv_id)
+            if not self._peut_lire(ident, conv):
+                return self._json(403, {"error": "conversation privée"})
+            if conv["status"] == "closed" and not ident["agent"]:
+                return self._json(409, {"error": "conversation fermée"})
+            msg = conn.execute("SELECT conv_id, auto FROM messages WHERE id=?",
+                               (msg_id,)).fetchone()
+            if msg is None or int(msg["conv_id"]) != conv_id:
+                return self._json(404, {"error": "not found"})
+            # The acknowledgement is not a place to hang a photo: it is dated a
+            # few seconds in the future and belongs to nobody.
+            if msg["auto"]:
+                return self._json(400, {"error": "message automatique"})
+            p = conn.execute("SELECT conv_id, msg_id FROM pieces WHERE ref=?",
+                             (ref,)).fetchone()
+            if p is None or int(p["conv_id"]) != conv_id:
+                return self._json(400, {"error": "photo inconnue"})
+            if p["msg_id"] is not None:
+                return self._json(409, {"error": "photo déjà jointe"})
+            conn.execute("UPDATE pieces SET msg_id=? WHERE ref=? AND msg_id IS NULL",
+                         (msg_id, ref))
+            conn.execute("UPDATE conversations SET updated_at=? WHERE id=?",
+                         (int(time.time()), conv_id))
+        log("normal", f"photo rattachée au message {msg_id} par {ident['user']}")
+        return self._json(200, {"ok": True, "msg_id": msg_id})
 
     def post_message(self, ident, conv_id):
         if not str(conv_id).isdigit():

@@ -543,8 +543,9 @@ function ecranCreation() {
       const r = await api('/api/conversations', {method: 'POST', body: JSON.stringify({
         box: selBox.value, topic: selEtq.value, subject: sujet.value, body: corps.value })});
       // A photo needs a conversation to belong to: it is uploaded right after
-      // creation and posted as its own message. Failing here must not lose the
-      // thread that already exists — the failure is reported, not swallowed.
+      // creation, then hung on the message that was just written — the request
+      // stays one message, not two. Failing here must not lose the thread that
+      // already exists: the failure is reported, not swallowed.
       const pc = photoC.courant();
       let photoRatee = false;
       if (pc) {
@@ -552,7 +553,7 @@ function ecranCreation() {
           const u = await api('/api/conversations/' + r.id + '/piece',
             {method: 'POST', headers: {'Content-Type': 'application/octet-stream'},
              body: pc.blob});
-          await api('/api/conversations/' + r.id + '/messages',
+          await api('/api/conversations/' + r.id + '/messages/' + r.msg_id + '/piece',
             {method: 'POST', body: JSON.stringify({piece: u.ref})});
         } catch (e) { photoRatee = true; }
       }

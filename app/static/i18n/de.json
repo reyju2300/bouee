@@ -257,5 +257,6 @@
  "Le fichier n’est pas une image": "Die Datei ist kein Bild",
  "Photo trop lourde (4 Mo maximum)": "Foto zu groß (maximal 4 MB)",
  "Un chemin ne donne pas accès au fichier : utilise le trombone, ou colle l’image elle-même.": "Ein Pfad gibt keinen Zugriff auf die Datei: nutze die Büroklammer oder füge das Bild selbst ein.",
- "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.": "Das Gespräch ist offen, aber das Foto konnte nicht angehängt werden: versuche es im Gespräch erneut."
+ "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.": "Das Gespräch ist offen, aber das Foto konnte nicht angehängt werden: versuche es im Gespräch erneut.",
+ "message automatique": "automatische Nachricht"
 }

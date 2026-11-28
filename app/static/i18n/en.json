@@ -257,5 +257,6 @@
  "Le fichier n’est pas une image": "The file is not an image",
  "Photo trop lourde (4 Mo maximum)": "Photo too large (4 MB maximum)",
  "Un chemin ne donne pas accès au fichier : utilise le trombone, ou colle l’image elle-même.": "A path gives no access to the file: use the paperclip, or paste the image itself.",
- "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.": "The conversation is open, but the photo could not be attached: try again from the thread."
+ "La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.": "The conversation is open, but the photo could not be attached: try again from the thread.",
+ "message automatique": "automatic message"
 }

@@ -127,8 +127,8 @@ function dessiner(me) {
       const r = await api('/api/agent/message', {method: 'POST', body: JSON.stringify({
         owner: dest.value.trim(), box: selBox.value, topic: selEtq.value,
         subject: sujet.value, body: corps.value })});
-      // Same two-step as the user's form: the photo is posted once the case
-      // exists, and a failure there must not hide the case that was created.
+      // Same as the user's form: the photo is uploaded once the case exists,
+      // then hung on the message that was just written.
       const pm = photoM.courant();
       let ratee = false;
       if (pm) {
@@ -136,7 +136,7 @@ function dessiner(me) {
           const u = await api('/api/conversations/' + r.id + '/piece',
             {method: 'POST', headers: {'Content-Type': 'application/octet-stream'},
              body: pm.blob});
-          await api('/api/conversations/' + r.id + '/messages',
+          await api('/api/conversations/' + r.id + '/messages/' + r.msg_id + '/piece',
             {method: 'POST', body: JSON.stringify({piece: u.ref})});
         } catch (e) { ratee = true; }
       }
