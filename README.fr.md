@@ -64,6 +64,9 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 - retrouver un échange par recherche, archives comprises
 - lire les annonces de l'équipe
 - choisir sa langue ; elle est retenue et sert aussi pour ses mails
+- un cas clos reste dans sa liste tant qu'il n'a pas lu le message de clôture — une clôture ne
+  disparaît pas
+- un avertissement au-dessus du champ : ne jamais y écrire de mot de passe ni de clé en clair
 
 **Pour l'équipe qui répond**
 - voir toutes les demandes de ses boîtes, avec l'ancienneté de l'attente
@@ -138,7 +141,7 @@ seul, et le sélecteur reste invisible tant qu'il n'y a qu'une langue. Chaque pe
 sienne depuis l'en-tête ; elle est enregistrée côté serveur.
 
 Les textes personnalisables (accusé, clôture, mails) existent **par langue**, dans `/config` :
-laisser un champ vide utilise le texte intégré, déjà traduit.
+laisser un champ vide utilise le texte intégré, déjà traduit. La page de paramètres est traduite elle aussi : libellés, aides et compteurs.
 
 ## Étiquettes
 

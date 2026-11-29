@@ -64,6 +64,10 @@ muss die Anfragen sehen und beantworten können.**
 - ein Gespräch per Suche wiederfinden, Archiv eingeschlossen
 - die Ankündigungen des Teams lesen
 - die eigene Sprache wählen; sie wird gespeichert und gilt auch für die E-Mails
+- ein geschlossener Fall bleibt in der Liste, bis die Schlussnachricht gelesen ist — ein Abschluss
+  verschwindet nicht
+- ein Hinweis über dem Nachrichtenfeld: niemals ein Passwort oder einen Schlüssel im Klartext
+  schreiben
 
 **Für das antwortende Team**
 - alle Anfragen der eigenen Postfächer sehen, mit der Wartezeit
@@ -139,7 +143,7 @@ Englisch, und die Sprachwahl bleibt verborgen, solange eine einzige Sprache konf
 Person wählt ihre in der Kopfzeile; sie wird serverseitig gespeichert.
 
 Anpassbare Texte (Bestätigung, Schluss, Mails) gibt es **pro Sprache** in `/config`: ein leeres
-Feld verwendet den eingebauten, bereits übersetzten Text.
+Feld verwendet den eingebauten, bereits übersetzten Text. Auch die Einstellungsseite ist übersetzt: Bezeichnungen, Hilfetexte und Zähler.
 
 ## Etiketten
 

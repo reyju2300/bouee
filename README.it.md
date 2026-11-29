@@ -62,6 +62,9 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 - ritrovare uno scambio con la ricerca, archivio compreso
 - leggere gli annunci del team
 - scegliere la propria lingua; viene ricordata e vale anche per le e-mail
+- un caso chiuso resta nel suo elenco finché non ha letto il messaggio di chiusura — una chiusura
+  non svanisce
+- un avviso sopra il campo del messaggio: non scrivere mai password o chiavi in chiaro
 
 **Per il team che risponde**
 - vedere tutte le richieste delle proprie caselle, con l'anzianità dell'attesa
@@ -136,7 +139,7 @@ il selettore resta nascosto finché è configurata una sola lingua. Ognuno scegl
 nell'intestazione; viene salvata lato server.
 
 I testi personalizzabili (conferma, chiusura, mail) esistono **per lingua**, in `/config`: lasciare
-un campo vuoto usa il testo integrato, già tradotto.
+un campo vuoto usa il testo integrato, già tradotto. Anche la pagina delle impostazioni è tradotta: etichette, testi di aiuto e contatori.
 
 ## Etichette
 
