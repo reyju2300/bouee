@@ -51,7 +51,7 @@ muss die Anfragen sehen und beantworten können.**
 | Leere Datenbank | **92 KB**, eine SQLite-Datei |
 | Python-Abhängigkeiten | **0** (12 Importe, alle Standardbibliothek) |
 | Sprachen | 4 (FR, DE, IT, EN) |
-| Test-Zusicherungen | **492** |
+| Test-Zusicherungen | **530** |
 
 ## Funktionen
 

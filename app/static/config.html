@@ -110,8 +110,12 @@
 </main>
 <script>
 // Same header as the conversation list: language, messages, settings, name.
-entete({page: 'config', titre: 'Bouée — Paramètres'});
+entete({page: 'config', titre: 'Bouée', pageTitre: 'Paramètres'});
 const $ = (s) => document.querySelector(s);
+// Same definition as in index.html: the template is translated, then its
+// variables are substituted. Needed where no text node exists (confirm, alert)
+// or where a number has to sit inside the sentence.
+const T = (s, v) => (window.i18n && window.i18n.T) ? window.i18n.T(s, v) : s;
 
 
 async function recharger() {
@@ -228,10 +232,18 @@ function dessiner(d) {
     // a label carried by 2 cases and 12 messages (seen on 2026-11-27).
     if (t.cas || t.messages) {
       const u = document.createElement('span'); u.className = 'usages';
-      const parties = [];
-      if (t.cas) parties.push(t.cas + ' cas');
-      if (t.messages) parties.push(t.messages + ' message' + (t.messages > 1 ? 's' : ''));
-      u.textContent = parties.join(' · ');
+      // One node per word, never a single string with a number inside it: i18n
+      // translates a node by its own text, so "14 cas · 42 messages" assembled
+      // in one node stayed French in every language (measured 2026-11-29).
+      const nombre = (n, mot) => {
+        if (u.childNodes.length) u.append(document.createTextNode(' · '));
+        u.append(document.createTextNode(String(n) + ' '));
+        u.append(document.createTextNode(mot));
+      };
+      // French has one invariable word here, the other languages do not: the
+      // singular key spells the same in French, so the node can carry it.
+      if (t.cas) nombre(t.cas, t.cas > 1 ? 'cas' : 'casUn');
+      if (t.messages) nombre(t.messages, t.messages > 1 ? 'messages' : 'message');
       sp.append(u);
     }
     const bRen = document.createElement('button'); bRen.className = 'lien'; bRen.textContent = 'renommer';
@@ -244,7 +256,7 @@ function dessiner(d) {
     };
     const bSup = document.createElement('button'); bSup.className = 'lien'; bSup.textContent = 'supprimer';
     bSup.onclick = async () => {
-      if (!confirm('Supprimer « ' + t.label + ' » ?')) return;
+      if (!confirm(T('Supprimer « {nom} » ?', {nom: t.label}))) return;
       try { await api('/api/topics/' + encodeURIComponent(t.id) + '/supprimer', {method: 'POST'}); recharger(); }
       catch (e) { alert(e.message); }
     };
@@ -298,7 +310,7 @@ function dessiner(d) {
         : (r.invalides.length ? '#e5726d' : '#8a8a8e')};
       recharger();
     } catch (e) {
-      alert('Import impossible : ' + e.message);
+      alert(T('Import impossible : {err}', {err: e.message}));
     }
     fichier.value = '';
   };
@@ -588,7 +600,7 @@ async function remplirCases() {
     zb.textContent = ''; zt.textContent = '';
     for (const b of me.boxes) { libellesA.boxes[b.id] = b.label; zb.append(caseACocher(b.id, b.label)); }
     for (const t of me.topics) { libellesA.topics[t.id] = t.label; zt.append(caseACocher(t.id, t.label)); }
-  } catch (e) { zb.textContent = 'Erreur : ' + e.message; }
+  } catch (e) { zb.textContent = T('Erreur : {err}', {err: e.message}); }
 }
 
 async function dessinerAgents() {
@@ -607,11 +619,19 @@ async function dessinerAgents() {
       const nom = document.createElement('span'); nom.textContent = a.name;
       const det = document.createElement('span'); det.className = 'usages';
       const lire = (ids, table) => ids.map(i => table[i] || i).join(', ');
-      det.textContent = (a.boxes.length ? lire(a.boxes, libellesA.boxes) : 'toutes les boîtes') + ' · '
-        + (a.topics.length ? lire(a.topics, libellesA.topics) : 'toutes les étiquettes')
-        + (a.can_close ? ' · clôture' : '')
-        + (a.last_used ? ' · vu le ' + new Date(a.last_used * 1000).toLocaleString('fr-FR')
-                       : ' · jamais utilisé');
+      // Same reason as the counters: each word is its own node, so the words
+      // are translated while the data (box names) is left alone. The date is
+      // formatted in the current language, not hard-coded to fr-FR.
+      const morceau = (txt) => det.append(document.createTextNode(txt));
+      morceau(a.boxes.length ? lire(a.boxes, libellesA.boxes) : 'toutes les boîtes');
+      morceau(' · ');
+      morceau(a.topics.length ? lire(a.topics, libellesA.topics) : 'toutes les étiquettes');
+      if (a.can_close) { morceau(' · '); morceau('clôture'); }
+      if (a.last_used) {
+        morceau(' · '); morceau('vu le ');
+        morceau(new Date(a.last_used * 1000)
+          .toLocaleString((window.i18n && window.i18n.langue) || 'fr'));
+      } else { morceau(' · '); morceau('jamais utilisé'); }
       const b = document.createElement('button'); b.textContent = 'Révoquer';
       b.onclick = async () => {
         if (!confirm(`Révoquer « ${a.name} » ? L'agent perdra l'accès immédiatement.`)) return;
@@ -624,7 +644,7 @@ async function dessinerAgents() {
       cible.append(ligne);
     }
   } catch (e) {
-    cible.textContent = 'Erreur : ' + e.message;
+    cible.textContent = T('Erreur : {err}', {err: e.message});
   }
 }
 
@@ -649,7 +669,8 @@ function dessinerStats(stats) {
   } catch (e) {
     $('#zone').textContent = '';
     const d = document.createElement('div'); d.className = 'refus';
-    d.textContent = e.status === 403 ? 'Cette page est réservée au S.A.V.' : ('Erreur : ' + e.message);
+    d.textContent = e.status === 403 ? 'Cette page est réservée au S.A.V.'
+                                     : T('Erreur : {err}', {err: e.message});
     $('#zone').append(d);
   }
 })();

@@ -51,7 +51,7 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 | Base vide | **92 Ko**, un fichier SQLite |
 | Dépendances Python | **0** (12 imports, tous dans la bibliothèque standard) |
 | Langues | 4 (FR, DE, IT, EN) |
-| Assertions de test | **492** |
+| Assertions de test | **530** |
 
 ## Fonctionnalités
 

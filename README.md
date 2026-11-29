@@ -50,7 +50,7 @@ need to see the requests and answer them.**
 | Empty database | **92 KB**, a single SQLite file |
 | Python dependencies | **0** (12 imports, all standard library) |
 | Languages | 4 (FR, DE, IT, EN) |
-| Test assertions | **492** |
+| Test assertions | **530** |
 
 ## Features
 

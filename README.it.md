@@ -49,7 +49,7 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 | Database vuoto | **92 KB**, un solo file SQLite |
 | Dipendenze Python | **0** (12 import, tutti dalla libreria standard) |
 | Lingue | 4 (FR, DE, IT, EN) |
-| Asserzioni di test | **492** |
+| Asserzioni di test | **530** |
 
 ## Funzionalità
 

@@ -994,6 +994,20 @@ def init_db():
         _migrer_v2_reprise(conn, reprise)
         _migrer_v7(conn)
         _migrer_v8(conn)
+        # One-off catch-up, without any schema change: the cases already closed
+        # when this rule appeared must not all reappear in the users' current
+        # list. Their unread marker is pushed to the last message, once; a flag
+        # in `settings` keeps the operation from ever replaying.
+        if not conn.execute(
+                "SELECT 1 FROM settings WHERE key='clos_rattrapage'").fetchone():
+            conn.execute(
+                "UPDATE conversations SET user_read_upto=("
+                " SELECT COALESCE(MAX(m.id),0) FROM messages m"
+                "  WHERE m.conv_id=conversations.id)"
+                " WHERE status='closed'")
+            conn.execute(
+                "INSERT OR REPLACE INTO settings(key, value, updated_at)"
+                " VALUES('clos_rattrapage','1',?)", (int(time.time()),))
         conn.execute("PRAGMA user_version=8")
 
 
@@ -1611,19 +1625,33 @@ class Handler(BaseHTTPRequestHandler):
                         ORDER BY c.updated_at DESC, c.id DESC LIMIT {plafond}""",
                     [maintenant] + list(lues) + [etat] + args + args_borne).fetchall()
             else:
+                # A closed case stays in the user's current list as long as its
+                # closure has not been read; reading it is what moves it to the
+                # archives. A case closed while the user was away must not leave
+                # the list without a trace. The same condition serves the
+                # counter and the query: otherwise "Archives (N)" would announce
+                # something else than what the list shows.
+                clos_non_lu = (
+                    "EXISTS (SELECT 1 FROM messages m WHERE m.conv_id=c.id"
+                    " AND m.role!='user' AND m.id>c.user_read_upto"
+                    " AND m.created_at<=?)")
+                if archives:
+                    vue = f"c.status='closed' AND NOT {clos_non_lu}"
+                else:
+                    vue = f"(c.status='open' OR (c.status='closed' AND {clos_non_lu}))"
                 nb_archives = conn.execute(
                     "SELECT COUNT(*) FROM conversations c"
-                    " WHERE c.status='closed' AND c.owner=?",
-                    (ident["user"],)).fetchone()[0]
+                    f" WHERE c.owner=? AND c.status='closed' AND NOT {clos_non_lu}",
+                    (ident["user"], maintenant)).fetchone()[0]
                 rows = conn.execute(
                     f"""SELECT c.*, (SELECT COUNT(*) FROM messages m
                                      WHERE m.conv_id=c.id AND m.role!='user'
                                        AND m.id>c.user_read_upto AND m.created_at<=?)
                                AS unread
                         FROM conversations c
-                        WHERE c.owner=? AND c.status=?{filtre}{borne}
+                        WHERE c.owner=? AND {vue}{filtre}{borne}
                         ORDER BY c.updated_at DESC, c.id DESC LIMIT {plafond}""",
-                    [maintenant, ident["user"], etat] + args + args_borne).fetchall()
+                    [maintenant, ident["user"], maintenant] + args + args_borne).fetchall()
 
             sortie = []
             for r in rows:
