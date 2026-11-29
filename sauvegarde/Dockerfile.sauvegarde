@@ -5,6 +5,7 @@
 # `profiles: ["outils"]`, so it is invoked on demand with
 # `docker compose run --rm sauvegarde`.
 FROM python:3.13-alpine
+RUN apk upgrade --no-cache
 
 # `age` does the encryption; `tini` reaps child processes and avoids zombies
 # when the container is run several times in a row by a scheduler.

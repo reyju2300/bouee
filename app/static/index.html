@@ -58,6 +58,22 @@
        background:var(--card);white-space:pre-wrap;word-wrap:break-word}
   .msg.moi{align-self:flex-end;background:var(--mine);border:1px solid #0a84ff55}
   .msg .meta{font-size:.68rem;color:var(--muted);margin-top:.3rem;display:flex;gap:.4rem;align-items:center}
+  /* A photo in the thread: a thumbnail, openable in full size. The click
+     target stays small enough not to swallow the thread on a phone. */
+  .msg a.piece{display:block;margin:.15rem 0 .35rem;line-height:0}
+  .msg img.piece{max-width:min(320px,72vw);max-height:40vh;border-radius:.5rem;
+                 border:1px solid var(--line);object-fit:cover;cursor:zoom-in}
+  /* The photo waiting to be sent: visible, dismissible, never sent by surprise. */
+  #apercu{display:none;position:absolute;bottom:100%;left:.8rem;margin-bottom:.4rem;
+          background:#1b1b1b;border:1px solid var(--line);border-radius:.6rem;padding:.4rem;
+          box-shadow:0 6px 20px #0009;align-items:flex-start;gap:.4rem}
+  #apercu img{height:88px;border-radius:.4rem;display:block}
+  #f.survol{outline:2px dashed var(--accent);outline-offset:-4px}
+  #apercu button{background:transparent;border:0;color:var(--muted);font-size:1rem;cursor:pointer}
+  /* The paper clip is an inline SVG, not an emoji: the browser's font showed
+     the pictogram as a hollow square (measured 2026-11-28). */
+  #joindre{display:flex;align-items:center;justify-content:center;padding:.55rem .6rem;
+           cursor:pointer}
   /* Delivery receipt: this is not a reply from support, and it must read
      as such — dotted border, muted text, never the colour of real replies. */
   .msg.auto{align-self:flex-start;background:transparent;border:1px dashed var(--line);color:var(--muted)}
@@ -146,18 +162,7 @@
 <script src="/ui.js"></script>
 </head>
 <body>
-<header>
-  <button id="home" class="home" title="Toutes les conversations" aria-label="Retour a la liste des conversations">
-  <svg class="logo" viewBox="0 0 512 512" width="26" height="26" aria-hidden="true"> <circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/> <circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96" stroke-dasharray="8 60" stroke-linecap="butt" opacity="0.55"/> <g fill="#eef4fa"> <rect x="208" y="12" width="96" height="96" rx="10"/> <rect x="208" y="404" width="96" height="96" rx="10"/> <rect x="12" y="208" width="96" height="96" rx="10"/> <rect x="404" y="208" width="96" height="96" rx="10"/> </g> </svg>
-  <h1>Bouée</h1>
-  </button>
-  <button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem">+ Nouveau sujet</button>
-  <a id="messages" class="lien" href="/messages" title="Messages du S.A.V." aria-label="Messages">✉</a>
-  <a id="config" class="lien" href="/config" title="Paramètres du S.A.V." aria-label="Paramètres">⚙</a>
-  <button id="langue" class="lien" style="display:none" title="Langue" aria-label="Langue"><span class="globe" aria-hidden="true">🌐</span></button>
-  <span class="who" id="qui"></span>
-  <button id="retour" class="lien" style="display:none">← Conversations</button>
-</header>
+<header></header>
 <div id="bandeau"></div>
 <main>
   <aside id="liste">
@@ -173,10 +178,18 @@
       <span class="etq" id="convEtq"></span>
       <span class="badge" id="convBox"></span>
       <span class="badge" id="convStatut" style="display:none"></span>
-      <button id="fermer" class="primary" style="margin-left:auto;padding:.55rem 1.1rem;font-size:.9rem"></button>
+      <button id="fermer" class="primary" style="margin-left:auto;padding:.55rem 1.1rem;font-size:.9rem">Clore l'issue</button>
     </div>
     <div id="flux"><div id="vide">Choisis une conversation.</div></div>
     <form id="f" style="display:none">
+      <div id="apercu"><img id="apercuImg" alt=""><button type="button" id="retirerPhoto"
+        aria-label="Retirer la photo" title="Retirer la photo">✕</button></div>
+      <input type="file" id="fichier" accept="image/*" hidden>
+      <button type="button" id="joindre" class="lien" aria-label="Ajouter une photo"
+        title="Ajouter une photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+        aria-hidden="true"><path d="M21.4 11.05 12.25 20.2a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5
+        3.5 0 1 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78"/></svg></button>
       <textarea id="corps" placeholder="Écris ton message…" maxlength="4000"></textarea>
       <button id="envoyer" class="primary">Envoyer</button>
     </form>
@@ -184,6 +197,8 @@
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
+// The header is shared with /config and /messages: one rendering, one behaviour.
+entete({page: 'conv', titre: 'Bouée'});
 let moi = null, courant = null, dernierId = 0, forcerBas = false, filtre = null;
 // "Archives" view: closed cases, moved out of the current list.
 let modeArchives = false;
@@ -194,12 +209,21 @@ let boites = {}, etiquettes = {};
 const fluxEl = () => $('#flux');
 const procheBas = () => { const f = fluxEl(); return f.scrollHeight - f.scrollTop - f.clientHeight < 80; };
 const allerEnBas = (doux) => { fluxEl().scrollTo({top: fluxEl().scrollHeight, behavior: doux ? 'smooth' : 'auto'}); };
+// A photo has no size before it is loaded: the thread grew AFTER the scroll, and
+// the last bubble stayed cut off under the composer (measured 2026-11-28). One
+// flag, set by real scrolling, decides whether a late growth scrolls again —
+// and stays false as soon as the reader has gone back up.
+let colleBas = true;
+fluxEl().addEventListener('scroll', () => { colleBas = procheBas(); });
 const heure = (ts) => new Date(ts * 1000).toLocaleString('fr-CH',
   {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
 
 // `texte` is the former name of the shared helper; it is used about fifty
 // times here, the alias avoids rewriting the page.
 const texte = el;
+// Translation of a string built by script or passed to an attribute.
+// `i18n.js` translates the DOM; it does not see our `alert()` nor `alt`.
+const T = (s, v) => (window.i18n && window.i18n.T) ? window.i18n.T(s, v) : s;
 
 function etiquette(id) {
   const e = texte('span', 'etq ' + id, (etiquettes[id] || id || '—'));
@@ -208,7 +232,24 @@ function etiquette(id) {
 
 function bulle(m) {
   const d = texte('div', 'msg' + (m.mine ? ' moi' : '') + (m.auto ? ' auto' : ''));
-  d.append(texte('div', '', m.body));                    // never innerHTML
+  if (m.piece) {
+    // The image is served by the application, which replays the access check:
+    // the folder on disk is storage, never a public path. The link opens the
+    // original in a new tab — the thumbnail is 1600 px wide at most.
+    const a = document.createElement('a');
+    a.className = 'piece'; a.href = '/api/pieces/' + m.piece;
+    a.target = '_blank'; a.rel = 'noopener';
+    const img = document.createElement('img');
+    img.className = 'piece'; img.src = a.href; img.loading = 'lazy';
+    // The French key, not T('Photo'): `i18n.js` translates `alt` and
+    // remembers the original by node. Calling T() here would freeze the
+    // already-translated value as if it were the original.
+    img.alt = 'Photo';
+    img.addEventListener('load', () => { if (colleBas) allerEnBas(false); });
+    a.append(img);
+    d.append(a);
+  }
+  if (m.body) d.append(texte('div', '', m.body));        // never innerHTML
   const meta = texte('div', 'meta');
   if (m.auto) {
     meta.append(texte('span', '', 'Accusé automatique · ' + heure(m.created_at)));
@@ -367,7 +408,11 @@ async function charger(force) {
     $('#f').style.display = d.status === 'closed' ? 'none' : 'flex';
     const b = $('#fermer');
     b.style.display = (d.agent && d.status !== 'closed') ? 'inline-block' : 'none';
-    b.textContent = "Clore l'issue";
+    // Le libellé est dans le balisage, et seulement là : une écriture
+    // dynamique ici entrait en course avec le rafraîchissement périodique de
+    // l'en-tête, et la traduction repartait d'une chaîne déjà traduite
+    // (« Close l'issue », mesuré le 2026-11-27). Une étiquette statique se
+    // traduit une fois pour toutes.
     b.onclick = async () => {
       if (!confirm("Clore cette issue ?\n\nL'utilisateur ne pourra plus écrire dans cette "
                  + "conversation et elle ne rouvrira pas. Un dernier message lui dira que l'issue est close.")) return;
@@ -471,6 +516,23 @@ function ecranCreation() {
   corps.maxLength = 4000; corps.placeholder = 'Décris le problème en quelques lignes…';
   d4.append(corps);
 
+  // A case usually starts with a screenshot: the same control as the thread,
+  // with its own state — this screen is built and destroyed each time.
+  const d4b = texte('div', '');
+  const bJoindreC = texte('button', 'lien', 'Ajouter une photo'); bJoindreC.type = 'button';
+  bJoindreC.setAttribute('aria-label', 'Ajouter une photo');
+  const champC = document.createElement('input');
+  champC.type = 'file'; champC.accept = 'image/*'; champC.hidden = true;
+  const apC = texte('div', '');
+  apC.style.cssText = 'display:none;align-items:center;gap:.6rem;margin-top:.5rem';
+  const imgC = document.createElement('img'); imgC.alt = '';
+  imgC.style.cssText = 'height:64px;border-radius:.4rem';
+  const bRetC = texte('button', 'lien', 'Retirer'); bRetC.type = 'button';
+  apC.append(imgC, bRetC);
+  d4b.append(bJoindreC, champC, apC);
+  d4.append(d4b);
+  const photoC = pieceUi(bJoindreC, champC, apC, imgC, bRetC);
+
   const actions = texte('div', 'actions');
   const envoyer = texte('button', 'primary', 'Ouvrir la conversation'); envoyer.type = 'button';
   const annuler = texte('button', 'lien', 'Annuler'); annuler.type = 'button';
@@ -480,9 +542,25 @@ function ecranCreation() {
     try {
       const r = await api('/api/conversations', {method: 'POST', body: JSON.stringify({
         box: selBox.value, topic: selEtq.value, subject: sujet.value, body: corps.value })});
+      // A photo needs a conversation to belong to: it is uploaded right after
+      // creation, then hung on the message that was just written — the request
+      // stays one message, not two. Failing here must not lose the thread that
+      // already exists: the failure is reported, not swallowed.
+      const pc = photoC.courant();
+      let photoRatee = false;
+      if (pc) {
+        try {
+          const u = await api('/api/conversations/' + r.id + '/piece',
+            {method: 'POST', headers: {'Content-Type': 'application/octet-stream'},
+             body: pc.blob});
+          await api('/api/conversations/' + r.id + '/messages/' + r.msg_id + '/piece',
+            {method: 'POST', body: JSON.stringify({piece: u.ref})});
+        } catch (e) { photoRatee = true; }
+      }
       $('#creation').remove();
       await ouvrir(r.id);
       allerEnBas();
+      if (photoRatee) alert(T('La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.'));
     } catch (e) {
       // 503 = unverified write: the server refuses to acknowledge receipt.
       const m = texte('div', 'message err', e.status === 503
@@ -540,6 +618,60 @@ async function chargerAnnonces() {
 $('#nouveau').onclick = () => ecranCreation();
 $('#retour').onclick = retourListe;
 
+// ---------- photo ---------------------------------------------------------
+// The browser is the only place that can resize: the server has no image
+// library (zero dependency), and a phone photo of 3 to 5 MB would be refused by
+// the 5 MB body limit of Traefik. Downscaling to 1600 px also drops EXIF/GPS —
+// a support thread has no reason to carry the coordinates of a home.
+// The resize itself lives in `ui.js`: the thread, the new-case screen and the
+// support page all attach photos, and three copies would drift.
+const photo = pieceUi($('#joindre'), $('#fichier'), $('#apercu'),
+                      $('#apercuImg'), $('#retirerPhoto'));
+
+// The hint under the compose area: one line, shown only when it has something
+// to say. Created here so the page needs no extra markup.
+const hintPhoto = document.createElement('div');
+hintPhoto.id = 'hintPhoto';
+hintPhoto.style.cssText = 'display:none;padding:.1rem .9rem .5rem;color:#fca5a5;font-size:.82rem';
+$('#f').insertBefore(hintPhoto, $('#f').firstChild);
+function direPhoto(m) {
+  hintPhoto.textContent = m || '';
+  hintPhoto.style.display = m ? 'block' : 'none';
+}
+
+// A pasted screenshot is a file: same road as the paperclip. A pasted path
+// carries no bytes — it is refused with a hint rather than typed into the message.
+$('#corps').addEventListener('paste', async (e) => {
+  const f = imageDuPressePapiers(e.clipboardData);
+  if (f) {
+    e.preventDefault();
+    try { await photo.prendre(f); direPhoto(''); } catch (err) { alert(err.message); }
+    return;
+  }
+  if (cheminColle(e.clipboardData)) {
+    e.preventDefault();
+    direPhoto(T('Un chemin ne donne pas accès au fichier : utilise le trombone, ou colle l’image elle-même.'));
+  } else {
+    direPhoto('');                 // un collage ordinaire efface l'aide précédente
+  }
+});
+
+// Drop, on the whole compose area.
+const zonePhoto = $('#f');
+['dragenter', 'dragover'].forEach((n) => zonePhoto.addEventListener(n, (e) => {
+  if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') < 0) return;
+  e.preventDefault();
+  zonePhoto.classList.add('survol');
+}));
+['dragleave', 'dragend', 'drop'].forEach((n) =>
+  zonePhoto.addEventListener(n, () => zonePhoto.classList.remove('survol')));
+zonePhoto.addEventListener('drop', async (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  e.preventDefault();
+  try { await photo.prendre(f); direPhoto(''); } catch (err) { alert(err.message); }
+});
+
 // Send lock. Disabling the button was not enough: the Enter key
 // calls `requestSubmit()`, which triggers the form despite the disabled
 // button. Three quick presses sent three times (2026-11-27).
@@ -548,15 +680,28 @@ $('#f').addEventListener('submit', async (e) => {
   e.preventDefault();
   const corps = $('#corps'), btn = $('#envoyer');
   const val = corps.value.trim();
-  if (!val || !courant || envoiEnCours) return;
+  const attente = photo.courant();
+  if ((!val && !attente) || !courant || envoiEnCours) return;
   envoiEnCours = true;
   btn.disabled = true;
   corps.readOnly = true;      // the wait is visible: the field no longer accepts typing
   try {
+    let ref = null;
+    if (attente) {
+      // The photo goes first: the message then carries only its reference, so
+      // a failed image never leaves a bubble pointing at nothing.
+      const r = await fetch('/api/conversations/' + courant + '/piece',
+        {method: 'POST', headers: {'Content-Type': 'application/octet-stream'},
+         body: attente.blob});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || ('erreur ' + r.status));
+      ref = j.ref;
+    }
     await api('/api/conversations/' + courant + '/messages',
-      {method: 'POST', body: JSON.stringify({body: val})});
+      {method: 'POST', body: JSON.stringify(ref ? {body: val, piece: ref} : {body: val})});
     corps.value = '';
     autoHauteur(corps);
+    if (ref) photo.oter();
     forcerBas = true;
     await charger();
     rafraichirListe();
@@ -569,7 +714,7 @@ function autoHauteur(t) {
   t.style.height = 'auto';
   t.style.height = Math.min(t.scrollHeight, Math.round(innerHeight * 0.26)) + 'px';
 }
-$('#corps').addEventListener('input', (e) => autoHauteur(e.target));
+$('#corps').addEventListener('input', (e) => { autoHauteur(e.target); direPhoto(''); });
 
 // Wheel above the field: if the field has nothing to scroll, scroll
 // the conversation. Observed on 2026-11-26: above the compose area, the
@@ -612,7 +757,6 @@ function dessinerFiltres(presentes) {
   }
   boites = Object.fromEntries((moi.boxes || []).map(b => [b.id, b.label]));
   etiquettes = Object.fromEntries((moi.topics || []).map(t => [t.id, t.label]));
-  $('#qui').textContent = (moi.name || moi.user) + (moi.agent ? ' · S.A.V.' : '');
   if (moi.agent) { $('#config').style.display = 'inline-block';
                    $('#messages').style.display = 'inline-block'; }
   await rafraichirListe();          // afficherFils draws the filter from the conversations
@@ -641,57 +785,11 @@ function dessinerFiltres(presentes) {
 
   setInterval(chargerAnnonces, 60000);   // an announcement published during the session appears
   setInterval(async () => { await charger(); await rafraichirListe(); }, 4000);
+  // Arriving from /config or /messages with « + Nouveau sujet ».
+  if (new URLSearchParams(location.search).has('nouveau')) ecranCreation();
 })();
 
-// ---- language selection ---------------------------------------------------
-// The preference is stored server-side (it is also used to write emails
-// in the right language) and backed by a cookie set by i18n.js. The selector
-// stays hidden as long as the instance offers only one language.
-const NOMS_LANGUES = {fr: 'Français', de: 'Deutsch', it: 'Italiano', en: 'English'};
-const btnLangue = document.getElementById('langue');
 
-function fermerPanneauLangue() {
-  const p = document.querySelector('.panneau-langue');
-  if (p) p.remove();
-}
-
-btnLangue.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (document.querySelector('.panneau-langue')) { fermerPanneauLangue(); return; }
-  const panneau = document.createElement('div');
-  panneau.className = 'panneau-langue';
-  // Below the button, not at the edge of the screen: `fixed` + button coordinates,
-  // because the header can scroll without carrying the menu away.
-  const r = btnLangue.getBoundingClientRect();
-  panneau.style.top = (r.bottom + 6) + 'px';
-  panneau.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 168)) + 'px';
-  for (const code of ((window.i18n && window.i18n.langues) || [])) {
-    const b = document.createElement('button');
-    b.textContent = NOMS_LANGUES[code] || code;
-    if (window.i18n && code === window.i18n.langue) b.setAttribute('aria-current', 'true');
-    b.onclick = async () => {
-      fermerPanneauLangue();
-      try {
-        await fetch('/api/preferences', {
-          method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({langue: code}),
-        });
-      } catch (err) { /* the cookie is enough for this visit */ }
-      if (window.i18n) await window.i18n.choisir(code);
-    };
-    panneau.append(b);
-  }
-  document.body.append(panneau);
-});
-
-document.addEventListener('click', fermerPanneauLangue);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerPanneauLangue(); });
-
-// Languages are only known after the first i18n call: the page API
-// is then queried, and already returns them.
-fetch('/api/me', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(me => {
-  if (me && Array.isArray(me.langues) && me.langues.length > 1) btnLangue.style.display = '';
-}).catch(() => {});
 </script>
 </body>
 </html>

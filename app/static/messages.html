@@ -48,23 +48,11 @@
 <script src="/ui.js"></script>
 </head>
 <body>
-<header>
-  <a class="home" href="/" title="Toutes les conversations" aria-label="Retour aux conversations">
-    <svg class="logo" viewBox="0 0 512 512" width="24" height="24" aria-hidden="true">
-      <circle cx="256" cy="256" r="196" fill="none" stroke="#f59e0b" stroke-width="96"/>
-      <circle cx="256" cy="256" r="196" fill="none" stroke="#a15c05" stroke-width="96"
-              stroke-dasharray="8 60" opacity="0.55"/>
-      <g fill="#eef4fa"><rect x="208" y="12" width="96" height="96" rx="10"/>
-      <rect x="208" y="404" width="96" height="96" rx="10"/>
-      <rect x="12" y="208" width="96" height="96" rx="10"/>
-      <rect x="404" y="208" width="96" height="96" rx="10"/></g>
-    </svg>
-    <h1>Bouée — Messages</h1>
-  </a>
-  <a class="retour" href="/">← Conversations</a>
-</header>
+<header></header>
 <main id="zone"><div class="refus">Chargement…</div></main>
 <script>
+// Same header as the conversation list: language, messages, settings, name.
+entete({page: 'messages', titre: 'Bouée — Messages'});
 const $ = (s) => document.querySelector(s);
 let boites = {}, etiquettes = {}, owners = [];
 
@@ -114,6 +102,22 @@ function dessiner(me) {
   s1.append(el('label', '', 'Message'));
   const corps = document.createElement('textarea'); corps.id = 'corps'; corps.maxLength = 4000;
   s1.append(corps);
+
+  // Same control as in the thread: the support team opens a case with a screenshot.
+  const dPhoto = el('div');
+  const bJoindreM = el('button', 'lien', 'Ajouter une photo'); bJoindreM.type = 'button';
+  bJoindreM.setAttribute('aria-label', 'Ajouter une photo');
+  const champM = document.createElement('input');
+  champM.type = 'file'; champM.accept = 'image/*'; champM.hidden = true;
+  const apM = el('div');
+  apM.style.cssText = 'display:none;align-items:center;gap:.6rem;margin-top:.5rem';
+  const imgM = document.createElement('img'); imgM.alt = '';
+  imgM.style.cssText = 'height:64px;border-radius:.4rem';
+  const bRetM = el('button', 'lien', 'Retirer'); bRetM.type = 'button';
+  apM.append(imgM, bRetM);
+  dPhoto.append(bJoindreM, champM, apM);
+  s1.append(dPhoto);
+  const photoM = pieceUi(bJoindreM, champM, apM, imgM, bRetM);
   const btnEnv = el('button', '', 'Ouvrir le sujet'); btnEnv.type = 'button';
   const msg1 = el('div', 'message');
   s1.append(btnEnv, msg1);
@@ -123,8 +127,23 @@ function dessiner(me) {
       const r = await api('/api/agent/message', {method: 'POST', body: JSON.stringify({
         owner: dest.value.trim(), box: selBox.value, topic: selEtq.value,
         subject: sujet.value, body: corps.value })});
-      dire(msg1, `Sujet ouvert pour ${dest.value.trim()} (n° ${r.id}).`);
+      // Same as the user's form: the photo is uploaded once the case exists,
+      // then hung on the message that was just written.
+      const pm = photoM.courant();
+      let ratee = false;
+      if (pm) {
+        try {
+          const u = await api('/api/conversations/' + r.id + '/piece',
+            {method: 'POST', headers: {'Content-Type': 'application/octet-stream'},
+             body: pm.blob});
+          await api('/api/conversations/' + r.id + '/messages/' + r.msg_id + '/piece',
+            {method: 'POST', body: JSON.stringify({piece: u.ref})});
+        } catch (e) { ratee = true; }
+      }
+      dire(msg1, `Sujet ouvert pour ${dest.value.trim()} (n° ${r.id}).`, !ratee);
+      if (ratee) alert(T('La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.'));
       corps.value = ''; sujet.value = '';
+      photoM.oter();
     } catch (e) { dire(msg1, e.message, false); }
     btnEnv.disabled = false;
   };

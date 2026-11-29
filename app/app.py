@@ -113,6 +113,15 @@ HDR_EMAIL = os.environ.get("BOUEE_HDR_EMAIL", "Remote-Email")
 MAX_MSG = 4000
 MAX_SUJET = 120
 MAX_BODY = 16384
+# One photo per message. The browser downscales before sending (canvas,
+# long edge 1600 px): a phone photo weighs 3 to 5 MB and would be refused by
+# the 5 MB `body-limit` of Traefik. No resizing on the server side — that
+# would require Pillow, and Bouée has no dependency.
+MAX_PHOTO = 4 * 1024 * 1024
+# The bytes live next to the database, on the volume that is already
+# writable: the container is `read_only`, /data is its only opening.
+PIECES_DIR = os.environ.get("BOUEE_PIECES") or os.path.join(
+    os.path.dirname(os.path.abspath(DB_PATH)), "pieces")
 
 # ---------- languages -------------------------------------------------------
 # The list comes from the compose (`BOUEE_LANGUES`, comma separated). The
@@ -767,6 +776,7 @@ def boucle_cloture():
                 n = cloturer_inactives(conn, jours, cfg)
                 if n:
                     log("normal", f"clôture automatique : {n} conversation(s) fermée(s) après {jours} j")
+            purger_pieces_orphelines()
         except Exception as e:      # a background error must not kill the thread
             log("erreur", f"clôture automatique en erreur : {type(e).__name__}: {e}")
         time.sleep(900)             # every 15 minutes
@@ -942,9 +952,27 @@ def _migrer_v7(conn):
         )""")
 
 
+def _migrer_v8(conn):
+    """v8: a photo attached to a message. The bytes stay on disk.
+
+    Only the reference is in the database. Storing the image in this file would
+    make every read of `exporter.py` — a copy of db + wal + shm every 15 s —
+    carry megabytes it never looks at.
+    """
+    conn.execute("""CREATE TABLE IF NOT EXISTS pieces (
+            ref        TEXT PRIMARY KEY,
+            conv_id    INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            msg_id     INTEGER REFERENCES messages(id) ON DELETE CASCADE,
+            mime       TEXT NOT NULL,
+            taille     INTEGER NOT NULL,
+            created_at INTEGER NOT NULL
+        )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_pieces_msg ON pieces(msg_id)")
+
+
 def init_db():
     """Runs the migrations in the historical order, one function per version,
-    then stamps the database at v7.
+    then stamps the database at v8.
 
     That order is the order the statements have always run in: the migrations
     replay on an existing database, so it is not to be sorted by version number.
@@ -965,7 +993,8 @@ def init_db():
         _migrer_v4(conn)
         _migrer_v2_reprise(conn, reprise)
         _migrer_v7(conn)
-        conn.execute("PRAGMA user_version=7")
+        _migrer_v8(conn)
+        conn.execute("PRAGMA user_version=8")
 
 
 # ---------- helpers ---------------------------------------------------------
@@ -986,6 +1015,61 @@ def _csv(valeur):
     The empty/absent distinction matters: it decides an access or a filter."""
     v = {x.strip() for x in (valeur or "").split(",") if x.strip()}
     return v or None
+
+
+EXT_PIECE = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+
+def type_image(brut):
+    """Real type of an image, read from its magic bytes.
+
+    The `Content-Type` announced by the client is never used: it is written by
+    the caller, and a text file renamed `photo.jpg` would pass with it.
+    """
+    if brut[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if brut[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if brut[:4] == b"RIFF" and brut[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def chemin_piece(ref, mime):
+    """`pieces/<2 first characters>/<ref><ext>`.
+
+    The reference is a random token: the client's file name is never used, so
+    no path traversal and no collision. The sub-folder keeps a directory of a
+    few thousand entries usable.
+    """
+    return os.path.join(PIECES_DIR, ref[:2], ref + EXT_PIECE.get(mime, ".jpg"))
+
+
+def _effacer_piece(ref, mime):
+    try:
+        os.remove(chemin_piece(ref, mime))
+    except OSError:
+        pass
+
+
+def purger_pieces_orphelines(jours=1):
+    """Deletes the photos uploaded but never sent.
+
+    Upload and message are two requests: closing the tab in between leaves a
+    file nobody will ever see again. It is the only growth of the feature that
+    the chat does not control by itself.
+    """
+    limite = int(time.time()) - jours * 86400
+    with tx() as conn:
+        rows = conn.execute("SELECT ref, mime FROM pieces WHERE msg_id IS NULL"
+                            " AND created_at<?", (limite,)).fetchall()
+        for r in rows:
+            conn.execute("DELETE FROM pieces WHERE ref=?", (r["ref"],))
+    for r in rows:
+        _effacer_piece(r["ref"], r["mime"])
+    if rows:
+        log("normal", f"{len(rows)} photo(s) jamais envoyée(s) supprimée(s)")
+    return len(rows)
 
 
 def jeton_agent(jeton):
@@ -1222,6 +1306,10 @@ class Handler(BaseHTTPRequestHandler):
          lambda s, i, c, q: s.list_owners(), "sav"),
         ("GET", ("api", "agents"),
          lambda s, i, c, q: s.list_agents(), "agent_bot"),
+        # A photo is a GET on its own reference: the image tag loads it, and
+        # the access check is replayed there — the folder is only storage.
+        ("GET", ("api", "pieces", None),
+         lambda s, i, c, q: s.get_piece(i, c[0]), None),
         ("GET", ("api", "conversations"),
          lambda s, i, c, q: s.list_conversations(i, q), None),
         ("GET", ("api", "unanswered"),
@@ -1256,8 +1344,14 @@ class Handler(BaseHTTPRequestHandler):
          lambda s, i, c, q: s.post_agent_message(i), "agent"),
         ("POST", ("api", "conversations"),
          lambda s, i, c, q: s.create_conversation(i), None),
+        ("POST", ("api", "conversations", None, "piece"),
+         lambda s, i, c, q: s.post_piece(i, c[0]), None),
         ("POST", ("api", "conversations", None, "messages"),
          lambda s, i, c, q: s.post_message(i, c[0]), None),
+        # A photo sent while opening a case: it is uploaded to the conversation,
+        # then hung on the message that already exists.
+        ("POST", ("api", "conversations", None, "messages", None, "piece"),
+         lambda s, i, c, q: s.rattacher_piece(i, c[0], c[1]), None),
         ("POST", ("api", "conversations", None, "close"),
          lambda s, i, c, q: s.set_status(i, c[0], "closed"), None),
         # Labels: a usage setting, reserved to the support team. The list stays
@@ -1672,8 +1766,10 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 apres = 0
             msgs = conn.execute(
-                "SELECT id, author, role, auto, topic, body, created_at FROM messages"
-                " WHERE conv_id=? AND created_at<=? AND id>? ORDER BY id",
+                "SELECT m.id, m.author, m.role, m.auto, m.topic, m.body,"
+                "       m.created_at, p.ref AS piece"
+                "  FROM messages m LEFT JOIN pieces p ON p.msg_id = m.id"
+                " WHERE m.conv_id=? AND m.created_at<=? AND m.id>? ORDER BY m.id",
                 (conv_id, int(time.time()), apres)).fetchall()
             top = msgs[-1]["id"] if msgs else 0
             col = "agent_read_upto" if ident["agent"] else "user_read_upto"
@@ -2040,7 +2136,7 @@ class Handler(BaseHTTPRequestHandler):
                 (cid, ident["name"] or ident["user"], "sav", 0, topic, corps, now))
         notifier_mail_async(cid, cur_msg.lastrowid, "sav", False, corps)
         log("normal", f"sujet ouvert par {ident['user']} pour {owner} : {sujet!r}")
-        return self._json(201, {"ok": True, "id": cid})
+        return self._json(201, {"ok": True, "id": cid, "msg_id": cur_msg.lastrowid})
 
     # ---------- labels ---------------------------------------------------
     def importer_topics(self):
@@ -2235,7 +2331,148 @@ class Handler(BaseHTTPRequestHandler):
             log("normal", f"ouverture de cas refusée : {type(e).__name__}: {e}")
             return self._json(503, {"error": "Service momentanément indisponible, "
                                              "réessayez dans un instant."})
-        return self._json(201, {"ok": True, "id": conv_id, "accuse": accuse})
+        return self._json(201, {"ok": True, "id": conv_id, "msg_id": msg_id,
+                                "accuse": accuse})
+
+    # ---------- photos -----------------------------------------------------
+    def post_piece(self, ident, conv_id):
+        """Receives one photo as a raw body, not as a multipart form.
+
+        The browser sends the blob produced by the canvas; the server names its
+        type from the first bytes. Parsing multipart would add sixty lines and
+        accept a file name that nothing needs.
+        """
+        if not str(conv_id).isdigit():
+            return self._json(404, {"error": "not found"})
+        conv_id = int(conv_id)
+        if not self._limit(ident["user"]):
+            return self._json(429, {"error": "trop de messages, patientez"})
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            return self._json(400, {"error": "photo vide"})
+        if length > MAX_PHOTO:
+            return self._json(413, {"error": "photo trop lourde"})
+        # The body is read before the checks: the answer closes the connection
+        # (HTTP/1.0), but leaving bytes in the socket is a bad habit to keep.
+        brut = self.rfile.read(length)
+        with tx() as conn:
+            conv = self._conv(conn, conv_id)
+            if not self._peut_lire(ident, conv):
+                return self._json(403, {"error": "conversation privée"})
+            if conv["status"] == "closed" and not ident["agent"]:
+                return self._json(409, {"error": "conversation fermée"})
+        mime = type_image(brut)
+        if mime is None:
+            return self._json(415, {"error": "format d'image non reconnu"})
+        ref = secrets.token_hex(16)
+        chemin = chemin_piece(ref, mime)
+        try:
+            os.makedirs(os.path.dirname(chemin), exist_ok=True)
+            tmp = chemin + ".part"
+            with open(tmp, "wb") as fh:
+                fh.write(brut)
+            os.replace(tmp, chemin)
+        except OSError as e:
+            log("erreur", f"photo non écrite : {type(e).__name__}: {e}")
+            return self._json(503, {"error": "photos indisponibles"})
+        try:
+            with tx() as conn:
+                conn.execute(
+                    "INSERT INTO pieces(ref, conv_id, msg_id, mime, taille, created_at)"
+                    " VALUES(?,?,NULL,?,?,?)",
+                    (ref, conv_id, mime, len(brut), int(time.time())))
+        except sqlite3.Error as e:
+            # A file without a row is a ghost: it would never be served, never
+            # purged, and never counted. Removing it is part of the failure.
+            log("erreur", f"photo non enregistrée : {type(e).__name__}: {e}")
+            _effacer_piece(ref, mime)
+            return self._json(503, {"error": "Service momentanément indisponible, "
+                                             "réessayez dans un instant."})
+        log("normal", f"photo reçue de {ident['user']} · conversation {conv_id}"
+                      f" · {len(brut)} o · {mime}")
+        return self._json(201, {"ok": True, "ref": ref, "taille": len(brut)})
+
+    def get_piece(self, ident, ref):
+        """Serves one photo, after replaying the access check of its thread."""
+        if not re.fullmatch(r"[0-9a-f]{32}", ref or ""):
+            return self._json(404, {"error": "not found"})
+        with tx() as conn:
+            p = conn.execute("SELECT ref, conv_id, mime FROM pieces WHERE ref=?",
+                             (ref,)).fetchone()
+            if p is None:
+                return self._json(404, {"error": "not found"})
+            conv = self._conv(conn, int(p["conv_id"]))
+            if not self._peut_lire(ident, conv):
+                return self._json(403, {"error": "conversation privée"})
+        try:
+            with open(chemin_piece(p["ref"], p["mime"]), "rb") as fh:
+                raw = fh.read()
+        except OSError:
+            log("erreur", f"photo {ref} absente du disque")
+            return self._json(404, {"error": "photo absente"})
+        self.send_response(200)
+        self.send_header("Content-Type", p["mime"])
+        self.send_header("Content-Length", str(len(raw)))
+        # `inline`: the browser displays it, it does not download it. No file
+        # name from the client, no `filename` that could carry a path.
+        self.send_header("Content-Disposition", 'inline; filename="photo"')
+        # Private: the photo belongs to one thread. An hour of cache keeps the
+        # 4 s beat from re-downloading it, without caching it for a shared
+        # workstation days after access was removed.
+        self.send_header("Cache-Control", "private, max-age=3600")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def rattacher_piece(self, ident, conv_id, msg_id):
+        """Attaches an uploaded photo to a message that already exists.
+
+        Opening a case writes its first message before any photo can be sent:
+        the photo route needs a conversation id, so the picture arrived as a
+        *second* message and the request was split in two. This route puts it
+        back where it belongs, on the message that already carries the text.
+
+        No mail is sent: the first message was already notified, and the
+        notification table would refuse a second one for the same message.
+        """
+        if not (str(conv_id).isdigit() and str(msg_id).isdigit()):
+            return self._json(404, {"error": "not found"})
+        conv_id, msg_id = int(conv_id), int(msg_id)
+        data = self._corps()
+        if data is None:
+            return self._json(400, {"error": "format invalide"})
+        ref = str(data.get("piece") or "").strip()
+        if not re.fullmatch(r"[0-9a-f]{32}", ref):
+            return self._json(400, {"error": "photo inconnue"})
+        with tx() as conn:
+            conv = self._conv(conn, conv_id)
+            if not self._peut_lire(ident, conv):
+                return self._json(403, {"error": "conversation privée"})
+            if conv["status"] == "closed" and not ident["agent"]:
+                return self._json(409, {"error": "conversation fermée"})
+            msg = conn.execute("SELECT conv_id, auto FROM messages WHERE id=?",
+                               (msg_id,)).fetchone()
+            if msg is None or int(msg["conv_id"]) != conv_id:
+                return self._json(404, {"error": "not found"})
+            # The acknowledgement is not a place to hang a photo: it is dated a
+            # few seconds in the future and belongs to nobody.
+            if msg["auto"]:
+                return self._json(400, {"error": "message automatique"})
+            p = conn.execute("SELECT conv_id, msg_id FROM pieces WHERE ref=?",
+                             (ref,)).fetchone()
+            if p is None or int(p["conv_id"]) != conv_id:
+                return self._json(400, {"error": "photo inconnue"})
+            if p["msg_id"] is not None:
+                return self._json(409, {"error": "photo déjà jointe"})
+            conn.execute("UPDATE pieces SET msg_id=? WHERE ref=? AND msg_id IS NULL",
+                         (msg_id, ref))
+            conn.execute("UPDATE conversations SET updated_at=? WHERE id=?",
+                         (int(time.time()), conv_id))
+        log("normal", f"photo rattachée au message {msg_id} par {ident['user']}")
+        return self._json(200, {"ok": True, "msg_id": msg_id})
 
     def post_message(self, ident, conv_id):
         if not str(conv_id).isdigit():
@@ -2247,7 +2484,12 @@ class Handler(BaseHTTPRequestHandler):
         if data is None:
             return self._json(400, {"error": "format invalide"})
         body = str(data.get("body") or "").strip()
-        if not body:
+        # A photo alone is a message: the text becomes optional, and the bubble
+        # then shows the image without an empty line.
+        ref = str(data.get("piece") or "").strip()
+        if ref and not re.fullmatch(r"[0-9a-f]{32}", ref):
+            return self._json(400, {"error": "photo inconnue"})
+        if not body and not ref:
             return self._json(400, {"error": "message vide"})
         if len(body) > MAX_MSG:
             return self._json(413, {"error": "message trop long"})
@@ -2265,6 +2507,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(409, {"error": "conversation fermée"})
             topic = topic or conv["topic"] or DEFAULT_TOPIC
             auteur = ident["name"] or ident["user"]
+            # A piece belongs to one conversation and to one message. Accepting
+            # a reference from another thread would let a user post a photo he
+            # cannot read; accepting it twice would show it in two bubbles.
+            if ref:
+                p = conn.execute("SELECT conv_id, msg_id FROM pieces WHERE ref=?",
+                                 (ref,)).fetchone()
+                if p is None or int(p["conv_id"]) != conv_id:
+                    return self._json(400, {"error": "photo inconnue"})
+                if p["msg_id"] is not None:
+                    return self._json(409, {"error": "photo déjà jointe"})
             # Double send: the field accepts the Enter key, and
             # `requestSubmit()` triggers the form even when the button is
             # disabled. Three quick presses produced three identical
@@ -2272,10 +2524,15 @@ class Handler(BaseHTTPRequestHandler):
             # lock is not enough — a cached page does not have it. Same text,
             # same author, same conversation, three seconds apart: it is the
             # same gesture, the message already written is returned.
-            deja = conn.execute(
-                "SELECT id FROM messages WHERE conv_id=? AND author=? AND role=?"
-                " AND body=? AND created_at>=? ORDER BY id DESC LIMIT 1",
-                (conv_id, auteur, role, body, now - 3)).fetchone()
+            # Same reasoning for a photo: two clicks on "send" must not attach
+            # the same image twice — which is impossible anyway, a piece is
+            # attached once — so the guard only applies to text alone.
+            deja = None
+            if not ref:
+                deja = conn.execute(
+                    "SELECT id FROM messages WHERE conv_id=? AND author=? AND role=?"
+                    " AND body=? AND created_at>=? ORDER BY id DESC LIMIT 1",
+                    (conv_id, auteur, role, body, now - 3)).fetchone()
             if deja:
                 return self._json(200, {"ok": True, "id": deja["id"], "role": role,
                                         "doublon": True})
@@ -2286,7 +2543,12 @@ class Handler(BaseHTTPRequestHandler):
             )
             conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, conv_id))
             new_id = cur.lastrowid
-        notifier_mail_async(conv_id, new_id, role, False, body)
+            if ref:
+                conn.execute("UPDATE pieces SET msg_id=? WHERE ref=? AND msg_id IS NULL",
+                             (new_id, ref))
+        # "Photo" is the same word in the four languages of the instance: the
+        # mail describes a message that carries no text.
+        notifier_mail_async(conv_id, new_id, role, False, body or "Photo")
         return self._json(200, {"ok": True, "id": new_id, "role": role})
 
     # ---------- agent tokens -----------------------------------------------
@@ -2444,6 +2706,13 @@ def servir(port, handler):
 
 if __name__ == "__main__":
     init_db()
+    # A folder that cannot be created must not prevent the chat from starting:
+    # only the photos are lost, and the upload says so (503).
+    try:
+        os.makedirs(PIECES_DIR, exist_ok=True)
+        log("normal", f"photos dans {PIECES_DIR}")
+    except OSError as e:
+        log("erreur", f"dossier des photos indisponible ({PIECES_DIR}) : {e}")
     if DEMO:
         amorcer_demo()
         log("normal", f"*** MODE DÉMONSTRATION : accès sans authentification, titre « {TITRE} » ***")

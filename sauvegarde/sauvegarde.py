@@ -16,18 +16,26 @@ Inputs (mounts):
   /cle.pub            the age public key (one line)  (mandatory)
   /sortie             the destination folder         (mandatory)
 
-Output: /sortie/bouee-<date>.db.age, then rotation.
+Output: /sortie/bouee-<date>.db.age, plus
+        /sortie/bouee-<date>.pieces.tar.age when there are photos, then
+        rotation of both families.
 """
 import os
 import shutil
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from pathlib import Path
 
 SOURCE = Path(os.environ.get("BOUEE_DB", "/data/bouee.db"))
+# The photos live next to the database, on the same read-only volume. They are
+# NOT in the database (option A): a BLOB there would be copied by the
+# exporter every 15 s. They therefore travel in a second archive, produced
+# only when there is at least one.
+PIECES = Path(os.environ.get("BOUEE_PIECES_DIR", str(SOURCE.parent / "pieces")))
 CLE_PUB = Path(os.environ.get("BOUEE_AGE_PUB_FILE", "/cle.pub"))
 SORTIE = Path(os.environ.get("BOUEE_SORTIE", "/sortie"))
 GARDER = int(os.environ.get("BOUEE_GARDER", "14"))
@@ -87,8 +95,12 @@ def main():
             return 1
         log(f"  integrity ok · schema v{version} · {fils} conversation(s) · {messages} message(s)")
 
+        # One timestamp for both archives: they are restored together, and a
+        # shared name says so.
+        horodatage = "bouee-" + time.strftime("%Y-%m-%d_%H%M%S")
+
         # Encryption.
-        nom = "bouee-" + time.strftime("%Y-%m-%d_%H%M%S") + ".db.age"
+        nom = horodatage + ".db.age"
         archive = SORTIE / nom
         log("Encrypting…")
         r = subprocess.run([AGE, "-r", pub, "-o", str(archive), str(instantane)],
@@ -107,13 +119,46 @@ def main():
         hote = os.environ.get("BOUEE_SORTIE_HOTE", "").rstrip("/")
         log(f"  → {hote}/{nom}" if hote else f"  → {archive} (as seen from the container)")
 
-        # Rotation: only the N most recent are kept.
+        # ---- photos, in a second archive -----------------------------------
+        # Counted and sized BEFORE encrypting, like the database: an archive
+        # whose content was never inspected is not a backup.
+        if PIECES.is_dir():
+            photos = [p for p in PIECES.rglob("*") if p.is_file()]
+            if photos:
+                octets = sum(p.stat().st_size for p in photos)
+                paquet = travail / "pieces.tar.gz"
+                log(f"Photos: {len(photos)} fichier(s), {octets // 1024} KiB")
+                with tarfile.open(paquet, "w:gz") as t:
+                    # `pieces/` is the arcname: the restore extracts into the
+                    # parent folder of the photos, so the tree is identical.
+                    t.add(PIECES, arcname="pieces")
+                nom_p = horodatage + ".pieces.tar.age"
+                archive_p = SORTIE / nom_p
+                r = subprocess.run([AGE, "-r", pub, "-o", str(archive_p), str(paquet)],
+                                   capture_output=True, text=True)
+                if r.returncode != 0:
+                    log(f"ERROR: photo encryption failed — {r.stderr.strip()}")
+                    return 1
+                # A database archive alone, older, would look complete: the
+                # missing photo archive is written here.
+                log(f"Archive: {nom_p} ({archive_p.stat().st_size // 1024} KiB)")
+                try:
+                    archive_p.chmod(0o644)
+                except OSError as e:
+                    log(f"  (archive mode left unchanged: {e})")
+                log(f"  → {hote}/{nom_p}" if hote
+                    else f"  → {archive_p} (as seen from the container)")
+            else:
+                log("Photos: none — no photo archive produced")
+
+        # Rotation: only the N most recent are kept, per family.
         if GARDER > 0:
-            archives = sorted(SORTIE.glob("bouee-*.db.age"),
-                              key=lambda p: p.stat().st_mtime, reverse=True)
-            for vieille in archives[GARDER:]:
-                log(f"Rotation: removing {vieille.name}")
-                vieille.unlink()
+            for motif in ("bouee-*.db.age", "bouee-*.pieces.tar.age"):
+                archives = sorted(SORTIE.glob(motif),
+                                  key=lambda p: p.stat().st_mtime, reverse=True)
+                for vieille in archives[GARDER:]:
+                    log(f"Rotation: removing {vieille.name}")
+                    vieille.unlink()
     finally:
         shutil.rmtree(travail, ignore_errors=True)
 
