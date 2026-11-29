@@ -188,7 +188,7 @@ function dessiner(d) {
   const btnCloture = document.createElement('button'); btnCloture.className = 'danger';
   btnCloture.textContent = 'Lancer la clôture maintenant';
   const aideAct = document.createElement('p'); aideAct.className = 'aide';
-  aideAct.textContent = "Déclenche tout de suite la clôture avec le délai enregistré, sans attendre "
+  aideAct.textContent = "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre "
     + "le passage automatique (toutes les 15 minutes). Utile après avoir changé le délai.";
   blocAction.append(btnCloture, aideAct);
   sec2.append(t2, aide2, labH, nb, aide3);
@@ -287,7 +287,7 @@ function dessiner(d) {
   // template for anyone writing their file by hand.
   const bExp = document.createElement('button'); bExp.className = 'secondaire';
   bExp.textContent = 'Exporter';
-  bExp.title = 'Télécharge la liste au format d\'import';
+  bExp.title = 'Téléchargez la liste au format d\'import';
   bExp.onclick = () => { window.location.href = '/api/topics/exporter'; };
   const aideImp = document.createElement('span'); aideImp.className = 'usages';
   aideImp.textContent = 'liste de libellés, ou objets {id, label}';
@@ -476,7 +476,7 @@ function dessiner(d) {
 
   btnCloture.onclick = async () => {
     if (modifie) {
-      dire('#message', "Le délai affiché n'est pas encore enregistré : clique d'abord sur Enregistrer, "
+      dire('#message', "Le délai affiché n'est pas encore enregistré : cliquez d'abord sur Enregistrer, "
            + "sinon la clôture utiliserait l'ancienne valeur.", false);
       return;
     }
@@ -499,7 +499,7 @@ function dessiner(d) {
 
       const r = await api('/api/config/cloture', {method: 'POST'});
       dire('#message', r.jours === 0
-        ? "Aucun délai configuré : rien à clore. Mets un nombre de jours puis enregistre."
+        ? "Aucun délai configuré : rien à clore. Mettez un nombre de jours puis enregistrez."
         : `${r.fermees} conversation(s) close(s) avec un délai de ${r.jours} jour(s).`, r.jours !== 0);
     } catch (e) { dire('#message', e.message, false); }
     btnCloture.disabled = false;
@@ -561,7 +561,7 @@ function dessiner(d) {
         topics: coches('#agent-topics'), can_close: closeA.checked})});
       sortieA.textContent = '';
       const p = document.createElement('p'); p.className = 'aide';
-      p.textContent = 'Jeton créé — copie-le maintenant, il ne sera plus jamais affiché.';
+      p.textContent = 'Jeton créé — copiez-le maintenant, il ne sera plus jamais affiché.';
       const code = document.createElement('textarea');
       code.readOnly = true; code.value = r.token; code.rows = 2;
       code.onclick = () => code.select();
