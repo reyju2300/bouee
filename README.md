@@ -50,7 +50,7 @@ need to see the requests and answer them.**
 | Empty database | **92 KB**, a single SQLite file |
 | Python dependencies | **0** (12 imports, all standard library) |
 | Languages | 4 (FR, DE, IT, EN) |
-| Test assertions | **530** |
+| Test assertions | **492** |
 
 ## Features
 
@@ -63,6 +63,9 @@ need to see the requests and answer them.**
 - find an exchange by search, archives included
 - read the team's announcements
 - choose their language; it is remembered and used for their e-mail too
+- a closed case stays in their list until they have read the closing message — a closure does not
+  vanish
+- a warning above the message field: never write a password or a key in clear
 
 **For the team answering**
 - see every request in their boxes, with how long it has been waiting
@@ -137,7 +140,7 @@ language picker stays hidden while a single language is configured. Each person 
 the header; it is stored server-side.
 
 Customisable texts (acknowledgement, closure, mails) exist **per language** in `/config`: leaving a
-field empty uses the built-in, already translated text.
+field empty uses the built-in, already translated text. The settings page is translated as well: labels, help texts and counters.
 
 ## Labels
 
