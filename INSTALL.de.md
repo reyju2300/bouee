@@ -25,7 +25,7 @@ Sonst nichts: keine Datenbank zu installieren, kein Paketmanager, kein besondere
 Ohne Proxy, ohne Konto, mit Beispieldaten:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 <http://localhost:8000> öffnen. Man landet direkt in der Oberfläche, als Support-Team.
@@ -53,7 +53,14 @@ SAV_GROUPS=sav,admins                    # wer ALLE Fäden sieht
 Dann:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
+```
+
+Die Images stammen von `codeberg.org/reyju`. Um stattdessen aus dem Quelltext zu bauen — um den Code
+zu lesen und zu prüfen, oder auf einer Plattform ohne veröffentlichtes Image:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 Die Anwendung hört auf Port **8000, nicht veröffentlicht**. Sie ist nur über den Proxy erreichbar, in
@@ -158,7 +165,9 @@ Variable, die den Dateipfad nennt.
 
 ## 7. Sichern und wiederherstellen
 
-Alles liegt in `data/bouee.db`, im WAL-Modus. Die Sicherung wird **mit age verschlüsselt**: nur der
+Alles liegt in `data/bouee.db`, im WAL-Modus. Die Ausnahme sind angehängte Fotos: ihre Bytes liegen
+in `data/pieces/`, außerhalb der Datenbank, und werden getrennt archiviert
+(`bouee-<date>.pieces.tar.age`). Die Sicherung wird **mit age verschlüsselt**: nur der
 öffentliche Schlüssel bleibt auf dem Server, der private lebt in einem Tresor, außerhalb des NAS. Das
 ist die einzige Anordnung, die auch das Szenario „das NAS verschwindet" abdeckt — sonst verbrennt der
 Schlüssel mit der Sicherung.
@@ -189,7 +198,7 @@ Zwei Wege, nach Wahl. **Über den Container** (empfohlen: alles steht im Compose
 Host zu installieren):
 
 ```bash
-docker compose run --rm --build sauvegarde
+docker compose run --rm sauvegarde
 ```
 
 Der Dienst trägt `profiles: ["outils"]`, ein `docker compose up -d` startet ihn also nie. Er hat
@@ -255,11 +264,26 @@ beim ersten Schreiben. Danach `/health` prüfen.
 Das Schema ist versioniert (`PRAGMA user_version`) und wird beim Start automatisch migriert: eine
 alte Datenbank wiederherstellen ist der normale Weg, keine Ausnahme.
 
+### 7.5 Fotos wiederherstellen
+
+Die Foto-Sicherung wird getrennt wiederhergestellt, in ihren eigenen Ordner — nie über die
+Datenbank:
+
+```bash
+docker compose stop bouee
+./outils/bouee-restauration.sh /pfad/bouee-2026-11-26_2030.pieces.tar.age --vers-pieces data/pieces
+docker compose start bouee
+```
+
+Das Skript erkennt das Suffix `.pieces.tar.age`, **lehnt jeden Pfad außerhalb von `pieces/` ab** und
+stellt den Eigentümer wieder her (uid 10001). Die Datenbank allein wiederherzustellen bleibt gültig:
+die Gespräche kommen zurück, und ein Foto ohne Datei antwortet mit 404 — das Gespräch bleibt lesbar.
+
 ## 8. Aktualisieren
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Migrationen laufen von selbst. **Vorher sichern**, und den Tag des vorherigen Images behalten (das
@@ -412,7 +436,8 @@ Beispiel einer Prometheus-Konfiguration:
 - Kein Passwort, kein Konto, kein 2FA: das ist Aufgabe des Proxys.
 - Keine **eingehende** Mail: ein Fall entsteht nicht durch Schreiben an eine Adresse. Mails gehen
   hinaus, sie kommen nicht herein.
-- Keine Verschlüsselung der Datenbank: die Nachrichten liegen im Klartext in der SQLite-Datei.
+- Keine Verschlüsselung der Datenbank: die Nachrichten liegen im Klartext in der SQLite-Datei, die
+  Fotos im Klartext in `data/pieces/`.
 - Kein direkter Kanal zwischen zwei Nutzern: alles läuft über ein Postfach.
 
 Diese Entscheidungen werden dokumentiert statt umgangen — sie hinzuzufügen würde das Sicherheitsmodell

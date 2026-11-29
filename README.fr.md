@@ -34,9 +34,9 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 - **L'identité vient d'ailleurs.** Bouée ne gère ni mot de passe, ni session, ni inscription :
   il lit les en-têtes posés par ton proxy d'authentification (Authelia, authentik,
   oauth2-proxy, Keycloak). Tu n'as pas un annuaire de plus à tenir.
-- **Un seul fichier à sauvegarder.** `bouee.db`. Il se sauvegarde à chaud, sans arrêter le
-  service, et se chiffre avec `age` — clé publique sur le serveur, clé privée nulle part sur le
-  serveur.
+- **Une base, plus les photos.** `bouee.db`. Elle se sauvegarde à chaud, sans arrêter le service,
+  et se chiffre avec `age` — clé publique sur le serveur, clé privée nulle part sur le serveur. Les
+  photos jointes vivent hors de la base, dans `data/pieces/`, et ont leur propre archive chiffrée.
 - **Quatre langues**, interface et e-mails : français, allemand, italien, anglais. Chaque
   personne choisit la sienne, et reçoit ses mails dans cette langue.
 - **Il se branche dans ce que tu as déjà** : vues embarquables pour un tableau de bord,
@@ -46,17 +46,19 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 
 | | |
 |---|---|
-| Code de service | 2 375 lignes, un fichier, commenté |
+| Code de service | 2 726 lignes, un fichier, commenté |
 | Mémoire au repos | **26 Mo** |
 | Base vide | **92 Ko**, un fichier SQLite |
 | Dépendances Python | **0** (12 imports, tous dans la bibliothèque standard) |
 | Langues | 4 (FR, DE, IT, EN) |
-| Assertions de test | **384** |
+| Assertions de test | **492** |
 
 ## Fonctionnalités
 
 **Pour la personne qui écrit**
 - ouvrir un sujet : objet, étiquette, message
+- joindre une photo — trombone, collage ou glisser-déposer : redimensionnée dans le navigateur,
+  EXIF supprimé, 4 Mio au maximum. À l'ouverture d'un cas, et quand le S.A.V. en ouvre un
 - accusé de réception automatique, à l'ouverture
 - suivre ses conversations, y revenir, y répondre
 - retrouver un échange par recherche, archives comprises
@@ -85,7 +87,8 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 
 Autant le dire avant que tu l'installes :
 
-- **pas de pièces jointes**, pas d'images, pas de mise en forme riche : du texte brut
+- **pas d'autres pièces jointes que les photos** : JPEG, PNG et WebP, 4 Mio, redimensionnées dans le
+  navigateur ; pas d'autres fichiers, pas de mise en forme riche
 - **pas de compte ni de mot de passe** : il faut un proxy d'authentification devant, c'est une
   brique et non un produit autonome
 - **pas de mail entrant** : on ne crée pas un cas en écrivant à une adresse ; les mails partent,
@@ -102,20 +105,27 @@ réponse de une à cinq personnes. Ce n'est pas un centre d'appel — pour ça, 
 
 ```bash
 cp .env.example .env      # adapter BOUEE_HOST et les variables de domaine
-docker compose up -d --build
+docker compose up -d
 ```
 
 L'application écoute sur le port 8000 **sans le publier** : elle attend un proxy devant elle qui
 pose les en-têtes d'identité. Voir **[INSTALL.fr.md](INSTALL.fr.md)**.
 
-Pour voir l'interface sans installer de proxy :
+Pour l'essayer en une commande — sans proxy, sans `.env`, rien d'autre à configurer :
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 puis <http://localhost:8000>. Le mode démo ne doit **jamais** être activé sur une instance
 accessible depuis l'extérieur : il donne l'accès sans authentification.
+
+## Captures
+
+![Côté personne — ses propres cas](captures/1-utilisateur.png)
+![Côté S.A.V. — une seule liste, tous les cas](captures/2-sav.png)
+![Les réglages, en français](captures/3-config-fr.png)
+![Une photo jointe au fil](captures/4-photo.png)
 
 ## Langues
 

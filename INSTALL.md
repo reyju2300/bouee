@@ -22,7 +22,7 @@ Nothing else: no database to install, no package manager, no specific network.
 No proxy, no account, with sample data:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 Open <http://localhost:8000>. You land straight in the interface, as the support team.
@@ -49,7 +49,14 @@ SAV_GROUPS=sav,admins                    # who sees EVERY thread
 Then:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
+```
+
+The images come from `codeberg.org/reyju`. To build from source instead — to read and audit the
+code, or on a platform without a published image:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 The application listens on port **8000, unpublished**. It is reachable only through the proxy, on a
@@ -151,7 +158,9 @@ backups. Use a Docker secret mounted on `/run/secrets/…` and a variable holdin
 
 ## 7. Backing up and restoring
 
-Everything lives in `data/bouee.db`, in WAL mode. The backup is **encrypted with age**: only the
+Everything lives in `data/bouee.db`, in WAL mode. The exception is attached photos: their bytes
+live in `data/pieces/`, outside the database, and are archived separately
+(`bouee-<date>.pieces.tar.age`). The backup is **encrypted with age**: only the
 public key stays on the server, the private key lives in a vault, off the NAS. That is the only
 arrangement that also covers the "the NAS disappears" scenario — otherwise the key burns with the
 backup.
@@ -182,7 +191,7 @@ Two paths, your choice. **Through the container** (recommended: everything is de
 compose file, nothing to install on the host):
 
 ```bash
-docker compose run --rm --build sauvegarde
+docker compose run --rm sauvegarde
 ```
 
 The service carries `profiles: ["outils"]`, so a `docker compose up -d` never starts it. It has
@@ -248,11 +257,25 @@ first write. Check `/health` afterwards.
 The schema is versioned (`PRAGMA user_version`) and migrated automatically at start-up: restoring an
 old database is the normal path, not an exception.
 
+### 7.5 Restoring the photos
+
+The photo archive is restored separately, into its own folder — never over the database:
+
+```bash
+docker compose stop bouee
+./outils/bouee-restauration.sh /path/bouee-2026-11-26_2030.pieces.tar.age --vers-pieces data/pieces
+docker compose start bouee
+```
+
+The script recognises the `.pieces.tar.age` suffix, **refuses any path outside `pieces/`**, and
+restores ownership (uid 10001). Restoring the database alone stays valid: the threads come back,
+and a photo whose file is missing answers 404 — the thread stays readable.
+
 ## 8. Updating
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Migrations apply themselves. **Back up first**, and keep the previous image tag (the compose file
@@ -402,7 +425,8 @@ Example Prometheus scrape config:
 - No password, no account, no 2FA: that is the proxy's job.
 - No **inbound** mail: you cannot open a case by writing to an address. Mail goes out, it does not
   come in.
-- No database encryption: messages sit in clear text inside the SQLite file.
+- No database encryption: messages sit in clear text inside the SQLite file, and photos in clear
+  text in `data/pieces/`.
 - No direct channel between two users: everything goes through a box.
 
 These choices are documented rather than worked around — adding them would change the security

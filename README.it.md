@@ -32,8 +32,9 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 - **L'identità viene da altrove.** Bouée non gestisce né password, né sessione, né registrazione:
   legge le intestazioni impostate dal tuo proxy di autenticazione (Authelia, authentik,
   oauth2-proxy, Keycloak). Nessuna rubrica in più da mantenere.
-- **Un solo file da salvare.** `bouee.db` — salvabile a caldo, cifrabile con `age`: chiave pubblica
-  sul server, chiave privata da nessuna parte sul server.
+- **Un database, più le foto.** `bouee.db` — salvabile a caldo, cifrabile con `age`: chiave
+  pubblica sul server, chiave privata da nessuna parte sul server. Le foto allegate stanno fuori dal
+  database, in `data/pieces/`, e hanno il proprio archivio cifrato.
 - **Quattro lingue**, interfaccia ed e-mail: francese, tedesco, italiano, inglese. Ognuno sceglie la
   sua, e riceve la posta in quella lingua.
 - **Si innesta in ciò che già usi**: viste incorporabili per una dashboard, esportatore Prometheus
@@ -43,17 +44,19 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 
 | | |
 |---|---|
-| Codice del servizio | 2 375 righe, un file, commentato |
+| Codice del servizio | 2 726 righe, un file, commentato |
 | Memoria a riposo | **26 MB** |
 | Database vuoto | **92 KB**, un solo file SQLite |
 | Dipendenze Python | **0** (12 import, tutti dalla libreria standard) |
 | Lingue | 4 (FR, DE, IT, EN) |
-| Asserzioni di test | **384** |
+| Asserzioni di test | **492** |
 
 ## Funzionalità
 
 **Per la persona che scrive**
 - aprire un caso: oggetto, etichetta, messaggio
+- allegare una foto — graffetta, incolla o trascina: ridimensionata nel browser, EXIF rimosso,
+  4 MiB al massimo. All'apertura di un caso, e quando il team di supporto ne apre uno
 - conferma di ricezione automatica all'apertura
 - seguire le proprie conversazioni, tornarci, rispondere
 - ritrovare uno scambio con la ricerca, archivio compreso
@@ -82,7 +85,8 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 
 Meglio dirlo prima di installarlo:
 
-- **niente allegati**, niente immagini, nessuna formattazione: testo semplice
+- **nessun allegato oltre alle foto**: JPEG, PNG e WebP, 4 MiB, ridimensionate nel browser; nessun
+  altro file, nessuna formattazione
 - **niente account né password**: serve un proxy di autenticazione davanti — è un componente, non un
   prodotto autonomo
 - **niente posta in entrata**: un caso non nasce scrivendo a un indirizzo; le mail escono, non
@@ -99,20 +103,27 @@ cinque persone. Non è un call center — per quello, usa Zammad.
 
 ```bash
 cp .env.example .env      # poi adattare BOUEE_HOST e le variabili di dominio
-docker compose up -d --build
+docker compose up -d
 ```
 
 L'applicazione ascolta sulla porta 8000 **senza pubblicarla**: aspetta un proxy davanti che imposti
 le intestazioni di identità. Vedi **[INSTALL.it.md](INSTALL.it.md)**.
 
-Per vedere l'interfaccia senza installare un proxy:
+Per provarlo in un comando — senza proxy, senza `.env`, nient'altro da configurare:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 poi <http://localhost:8000>. La modalità demo non deve **mai** essere attiva su un'istanza
 raggiungibile da Internet: dà accesso senza autenticazione.
+
+## Immagini
+
+![Il lato della persona — i propri casi](captures/1-utilisateur.png)
+![Il lato del supporto — una lista, tutti i casi](captures/2-sav.png)
+![Le impostazioni, in francese](captures/3-config-fr.png)
+![Una foto allegata alla conversazione](captures/4-photo.png)
 
 ## Lingue
 

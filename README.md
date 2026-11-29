@@ -33,8 +33,9 @@ need to see the requests and answer them.**
 - **Identity comes from elsewhere.** Bouée handles no password, no session, no sign-up: it reads
   the headers set by your authentication proxy (Authelia, authentik, oauth2-proxy, Keycloak). No
   extra directory to maintain.
-- **One file to back up.** `bouee.db` — hot-backup safe, encryptable with `age`: public key on the
-  server, private key nowhere on the server.
+- **One database file, plus the photos.** `bouee.db` — hot-backup safe, encryptable with `age`:
+  public key on the server, private key nowhere on the server. Attached photos live outside the
+  database, in `data/pieces/`, and get their own encrypted archive.
 - **Four languages**, interface and e-mail: French, German, Italian, English. Each person picks
   theirs, and receives mail in that language.
 - **It plugs into what you already run**: embeddable views for a dashboard, an optional Prometheus
@@ -44,17 +45,19 @@ need to see the requests and answer them.**
 
 | | |
 |---|---|
-| Service code | 2,375 lines, one file, commented |
+| Service code | 2,726 lines, one file, commented |
 | Memory at rest | **26 MB** |
 | Empty database | **92 KB**, a single SQLite file |
 | Python dependencies | **0** (12 imports, all standard library) |
 | Languages | 4 (FR, DE, IT, EN) |
-| Test assertions | **384** |
+| Test assertions | **492** |
 
 ## Features
 
 **For the person writing**
 - open a case: subject, label, message
+- attach a photo — paperclip, paste or drop: resized in the browser, EXIF stripped, 4 MiB
+  maximum. Available when opening a case, and when the support team opens one at you
 - automatic acknowledgement on opening
 - follow their conversations, come back, reply
 - find an exchange by search, archives included
@@ -83,7 +86,8 @@ need to see the requests and answer them.**
 
 Better to say it before you install it:
 
-- **no attachments**, no images, no rich formatting: plain text
+- **no attachments other than photos**: JPEG, PNG and WebP, 4 MiB, resized in the browser; no other
+  files, no rich formatting
 - **no account, no password**: you need an authentication proxy in front — this is a component, not
   a standalone product
 - **no inbound mail**: you cannot open a case by writing to an address; mail goes out, it does not
@@ -100,20 +104,27 @@ a call centre — for that, use Zammad.
 
 ```bash
 cp .env.example .env      # then set BOUEE_HOST and the domain variables
-docker compose up -d --build
+docker compose up -d
 ```
 
 The application listens on port 8000 **without publishing it**: it expects a proxy in front that
 sets the identity headers. See **[INSTALL.md](INSTALL.md)**.
 
-To see the interface without installing a proxy:
+To try it in one command — no proxy, no `.env`, nothing else to configure:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
 ```
 
 then <http://localhost:8000>. Demo mode must **never** be enabled on an instance reachable from the
 internet: it grants access without authentication.
+
+## Screenshots
+
+![The person's side — their own cases](captures/1-utilisateur.png)
+![The support side — one list, every case](captures/2-sav.png)
+![Settings, shown in French](captures/3-config-fr.png)
+![A photo attached to the thread](captures/4-photo.png)
 
 ## Languages
 
