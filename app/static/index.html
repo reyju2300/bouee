@@ -94,7 +94,7 @@
   header a.lien:hover{color:var(--text);background:#ffffff10}
   header a.lien:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   #vide{color:var(--muted);margin:auto;font-size:.9rem;text-align:center;padding:2rem;max-width:26rem}
-  form{display:flex;gap:.5rem;padding:.8rem;border-top:1px solid var(--line);
+  form{display:flex;flex-wrap:wrap;gap:.5rem;padding:.8rem;border-top:1px solid var(--line);
        flex:0 0 auto;background:var(--bg);position:relative;z-index:2;align-items:flex-end}
   /* Height is driven from JS: the field grows with the text up to 26 vh,
      then scrolls. A field frozen at 4 rem forces you to re-read your draft in a
@@ -514,7 +514,7 @@ function ecranCreation() {
   d4.append(texte('label', '', 'Message'));
   const corps = document.createElement('textarea'); corps.id = 'newCorps';
   corps.maxLength = 4000; corps.placeholder = 'Décris le problème en quelques lignes…';
-  d4.append(corps);
+  d4.append(corps, avertissementSecret());
 
   // A case usually starts with a screenshot: the same control as the thread,
   // with its own state — this screen is built and destroyed each time.
@@ -616,6 +616,9 @@ async function chargerAnnonces() {
 }
 
 $('#nouveau').onclick = () => ecranCreation();
+// Above the field, inside the form: it must disappear with the field when
+// the case is closed, and a placeholder would vanish at the first keystroke.
+document.querySelector('#f').prepend(avertissementSecret(true));
 $('#retour').onclick = retourListe;
 
 // ---------- photo ---------------------------------------------------------
@@ -765,9 +768,21 @@ function dessinerFiltres(presentes) {
   // dashboard bell uses to land on the right message.
   const voulu = parseInt(new URLSearchParams(location.search).get('conv') || '', 10);
   const listeConvs = (await api('/api/conversations')).conversations || [];
-  const cible = (voulu && listeConvs.find(c => c.id === voulu)) || listeConvs[0];
+  // A closed case stays in the list until its closure is read. Opening it by
+  // default would read it at once and send it straight to the archives, so the
+  // rule would never show. An explicit ?conv=<id> still opens it.
+  const cible = (voulu && listeConvs.find(c => c.id === voulu))
+    || listeConvs.find(c => c.status !== 'closed');
+  document.body.classList.remove('mobile-conv');
   if (cible) await ouvrir(cible.id);
-  else { document.body.classList.remove('mobile-conv'); $('#vide').textContent = 'Aucune conversation — ouvre un sujet avec « + Nouveau sujet ».'; }
+  else if (!listeConvs.length) {
+    const v = document.getElementById('vide');
+    if (v) v.textContent = 'Aucune conversation — ouvre un sujet avec « + Nouveau sujet ».';
+  } else {
+    // Cases exist but none may be opened by default: show the list itself.
+    const v = document.getElementById('vide');
+    if (v) v.remove();
+  }
   await chargerAnnonces();
   // Search: 250 ms after the last keystroke, and back to the list as soon as
   // the field drops below two characters.

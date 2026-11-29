@@ -52,7 +52,7 @@
 <main id="zone"><div class="refus">Chargement…</div></main>
 <script>
 // Same header as the conversation list: language, messages, settings, name.
-entete({page: 'messages', titre: 'Bouée — Messages'});
+entete({page: 'messages', titre: 'Bouée', pageTitre: 'Messages'});
 const $ = (s) => document.querySelector(s);
 let boites = {}, etiquettes = {}, owners = [];
 
@@ -101,7 +101,7 @@ function dessiner(me) {
   s1.append(sujet);
   s1.append(el('label', '', 'Message'));
   const corps = document.createElement('textarea'); corps.id = 'corps'; corps.maxLength = 4000;
-  s1.append(corps);
+  s1.append(avertissementSecret(), corps);
 
   // Same control as in the thread: the support team opens a case with a screenshot.
   const dPhoto = el('div');

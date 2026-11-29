@@ -134,9 +134,22 @@ const CSS_ENTETE = `
    support page sets margin-top:1rem for its form) and they must not reach the
    buttons up here — that pushed #home and + Nouveau sujet 16px down there. */
 header button,header a{margin:0}
+/* The page name sits at the centre of the band, out of the flex flow: inside
+   it, its width pushed every button that follows (measured 2026-11-29: up to
+   141px between / and /config, 15px between /config and /messages). Absolute
+   and not simply centred in the row, otherwise a longer title would push them
+   again. */
+header{position:relative}
+header #titre-page{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:1rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  /* The width it may use is what the buttons leave on each side, not a
+     percentage: at 800px a 38% title ran over the icons (measured 29/11:
+     "M Set⚙ings"). max(0px, ...) makes it vanish when nothing is left. */
+  max-width:max(0px, calc(50% - 420px));pointer-events:none}
 
   header .home{display:flex;align-items:center;gap:.55rem;color:inherit;text-decoration:none;
-    background:transparent;border:0;padding:.25rem .4rem;border-radius:.4rem;cursor:pointer;font:inherit}
+    background:transparent;border:0;padding:.15rem .3rem;margin:-.15rem -.3rem;
+    border-radius:.5rem;cursor:pointer;font:inherit}
   header .home:hover{background:#ffffff10}
   header .lien{background:transparent;border:1px solid var(--line);color:var(--muted);
     border-radius:.4rem;padding:.3rem .5rem;cursor:pointer;font-size:.95rem;text-decoration:none;
@@ -151,7 +164,8 @@ header button,header a{margin:0}
     padding:.45rem .6rem;border-radius:.35rem;cursor:pointer;font:inherit;font-size:.85rem}
   .panneau-langue button:hover{background:#ffffff12}
   .panneau-langue button[aria-current=true]{color:var(--blue,#3b82f6);font-weight:600}
-  @media (max-width:700px){ header .who{display:none} header h1{font-size:.9rem} }
+  @media (max-width:700px){ header .who{display:none} header h1{font-size:.9rem}
+    header #titre-page{display:none} }
 `;
 
 const NOMS_LANGUES = {fr: 'Français', de: 'Deutsch', it: 'Italiano', en: 'English'};
@@ -197,6 +211,44 @@ function monterLangue(btn) {
 
 // `o.page` is 'conv', 'messages' or 'config'; `o.titre` is the page name shown
 // after the logo; `o.accueil` replaces the plain link back to the list.
+/* Warning against pasting a password or a key in clear. One implementation for
+ * the thread, the creation screen and the support reply: three copies had
+ * already diverged once (the `api()` helper). No emoji: an emoji needs the font
+ * to have it, and the paperclip came out as an empty square — the padlock is
+ * drawn.
+ *
+ * It sits above the field rather than inside it: a placeholder disappears at
+ * the first keystroke, which is exactly when someone pastes a secret. */
+const ICONE_CADENAS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" '
+  + 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
+  + 'aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/>'
+  + '<path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+
+const CSS_AVERT = `
+.avert-secret{display:flex;align-items:center;gap:.4rem;color:var(--amber,#d29922);
+  font-size:.78rem;line-height:1.25;padding:.1rem 0 .35rem}
+.avert-secret svg{flex:0 0 auto;opacity:.9}
+.avert-secret[data-pleine-largeur]{flex:0 0 100%}
+`;
+
+function avertissementSecret(pleineLargeur) {
+  if (!document.getElementById('css-avert')) {
+    const st = document.createElement('style');
+    st.id = 'css-avert';
+    st.textContent = CSS_AVERT;
+    document.head.append(st);
+  }
+  const d = document.createElement('div');
+  d.className = 'avert-secret';
+  if (pleineLargeur) d.setAttribute('data-pleine-largeur', '');
+  d.innerHTML = ICONE_CADENAS + '<span></span>';
+  // The text goes in as a French text node: i18n.js translates it like any
+  // other label, and the node keeps its French origin for a language switch.
+  d.lastChild.textContent =
+    "N'écrivez jamais de mot de passe ni de clé d'accès ici : le message resterait lisible en clair.";
+  return d;
+}
+
 function entete(o) {
   const h = document.querySelector('header');
   if (!h) return;
@@ -215,8 +267,13 @@ function entete(o) {
     // Mobile back button: kept in the shared header because the list binds it,
     // and left hidden on the other pages — the logo already goes home.
     + '<button id="retour" class="lien" style="display:none">← Conversations</button>'
+    + '<span id="titre-page"></span>'
     + '<span class="who" id="qui"></span>';
   h.querySelector('h1').textContent = o.titre || 'Bouée';
+  // The page name (Messages, Paramètres) is a translated label, not a title
+  // assembled with the application name: in the old header it was part of the
+  // h1, so it could not be translated nor centred.
+  if (o.pageTitre) h.querySelector('#titre-page').textContent = o.pageTitre;
 
   // On the list page the return handler is bound by index.html itself (it also
   // clears the mobile view); elsewhere the logo goes back to the list, plainly.
@@ -240,6 +297,7 @@ function entete(o) {
   // the three pages instead of a copy on each.
   fetch('/api/me', {cache: 'no-store'}).then((r) => r.ok ? r.json() : null).then((me) => {
     if (!me) return;
+    if (me.titre) h.querySelector('h1').textContent = me.titre;
     if (typeof me.user === 'string' || me.name) {
       h.querySelector('#qui').textContent =
         (me.name || me.user) + (me.agent ? ' · S.A.V.' : '');
