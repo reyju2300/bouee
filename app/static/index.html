@@ -180,7 +180,7 @@
       <span class="badge" id="convStatut" style="display:none"></span>
       <button id="fermer" class="primary" style="margin-left:auto;padding:.55rem 1.1rem;font-size:.9rem">Clore l'issue</button>
     </div>
-    <div id="flux"><div id="vide">Choisis une conversation.</div></div>
+    <div id="flux"><div id="vide">Choisissez une conversation.</div></div>
     <form id="f" style="display:none">
       <div id="apercu"><img id="apercuImg" alt=""><button type="button" id="retirerPhoto"
         aria-label="Retirer la photo" title="Retirer la photo">✕</button></div>
@@ -190,7 +190,7 @@
         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
         aria-hidden="true"><path d="M21.4 11.05 12.25 20.2a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5
         3.5 0 1 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78"/></svg></button>
-      <textarea id="corps" placeholder="Écris ton message…" maxlength="4000"></textarea>
+      <textarea id="corps" placeholder="Écrivez votre message…" maxlength="4000"></textarea>
       <button id="envoyer" class="primary">Envoyer</button>
     </form>
   </section>
@@ -471,7 +471,7 @@ function retourListe(versActives) {
   $('#f').style.display = 'none';
   $('#creation')?.remove();
   fluxEl().textContent = '';
-  fluxEl().append(Object.assign(texte('div', '', 'Choisis une conversation.'), {id: 'vide'}));
+  fluxEl().append(Object.assign(texte('div', '', 'Choisissez une conversation.'), {id: 'vide'}));
   rafraichirListe();
 }
 
@@ -482,7 +482,7 @@ function ecranCreation() {
   $('#convEntete').style.display = 'none';
   $('#f').style.display = 'none';
   fluxEl().textContent = '';
-  fluxEl().append(texte('div', '', 'Remplis le formulaire à droite.'));
+  fluxEl().append(texte('div', '', 'Remplissez le formulaire à droite.'));
   const box = document.createElement('div'); box.id = 'creation';
 
   const h = texte('h2', '', 'Nouveau sujet');
@@ -513,7 +513,7 @@ function ecranCreation() {
   const d4 = texte('div', '');
   d4.append(texte('label', '', 'Message'));
   const corps = document.createElement('textarea'); corps.id = 'newCorps';
-  corps.maxLength = 4000; corps.placeholder = 'Décris le problème en quelques lignes…';
+  corps.maxLength = 4000; corps.placeholder = 'Décrivez le problème en quelques lignes…';
   d4.append(corps, avertissementSecret());
 
   // A case usually starts with a screenshot: the same control as the thread,
@@ -560,11 +560,11 @@ function ecranCreation() {
       $('#creation').remove();
       await ouvrir(r.id);
       allerEnBas();
-      if (photoRatee) alert(T('La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.'));
+      if (photoRatee) alert(T('La conversation est ouverte, mais la photo n’a pas pu être jointe : réessayez depuis le fil.'));
     } catch (e) {
       // 503 = unverified write: the server refuses to acknowledge receipt.
       const m = texte('div', 'message err', e.status === 503
-        ? 'Service momentanément indisponible — réessaie dans un instant.'
+        ? 'Service momentanément indisponible — réessayez dans un instant.'
         : e.message);
       m.style.color = '#fca5a5'; m.style.fontSize = '.85rem';
       box.append(m); envoyer.disabled = false;
@@ -653,7 +653,7 @@ $('#corps').addEventListener('paste', async (e) => {
   }
   if (cheminColle(e.clipboardData)) {
     e.preventDefault();
-    direPhoto(T('Un chemin ne donne pas accès au fichier : utilise le trombone, ou colle l’image elle-même.'));
+    direPhoto(T('Un chemin ne donne pas accès au fichier : utilisez le trombone, ou collez l’image elle-même.'));
   } else {
     direPhoto('');                 // un collage ordinaire efface l'aide précédente
   }
@@ -777,7 +777,7 @@ function dessinerFiltres(presentes) {
   if (cible) await ouvrir(cible.id);
   else if (!listeConvs.length) {
     const v = document.getElementById('vide');
-    if (v) v.textContent = 'Aucune conversation — ouvre un sujet avec « + Nouveau sujet ».';
+    if (v) v.textContent = 'Aucune conversation — ouvrez un sujet avec « + Nouveau sujet ».';
   } else {
     // Cases exist but none may be opened by default: show the list itself.
     const v = document.getElementById('vide');

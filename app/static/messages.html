@@ -71,8 +71,8 @@ function dessiner(me) {
   // ---------- 1. write to a user
   const s1 = el('section');
   s1.append(el('h2', '', 'Écrire à un utilisateur'));
-  s1.append(el('p', 'aide', "Ouvre un nouveau sujet chez cette personne. Elle le voit dans sa liste, "
-    + "signé « Le S.A.V. », et peut répondre. Ton nom d'administrateur reste enregistré, "
+  s1.append(el('p', 'aide', "Ouvrez un nouveau sujet chez cette personne. Elle le voit dans sa liste, "
+    + "signé « Le S.A.V. », et peut répondre. Votre nom d'administrateur reste enregistré, "
     + "visible seulement côté S.A.V."));
 
   const r1 = el('div', 'rangee');
@@ -141,7 +141,7 @@ function dessiner(me) {
         } catch (e) { ratee = true; }
       }
       dire(msg1, `Sujet ouvert pour ${dest.value.trim()} (n° ${r.id}).`, !ratee);
-      if (ratee) alert(T('La conversation est ouverte, mais la photo n’a pas pu être jointe : réessaie depuis le fil.'));
+      if (ratee) alert(T('La conversation est ouverte, mais la photo n’a pas pu être jointe : réessayez depuis le fil.'));
       corps.value = ''; sujet.value = '';
       photoM.oter();
     } catch (e) { dire(msg1, e.message, false); }
