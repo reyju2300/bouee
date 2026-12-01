@@ -1444,10 +1444,12 @@ class Handler(BaseHTTPRequestHandler):
 
         # The language dictionary is a file under `static/i18n/`: its suffix
         # decides, which the segment table below cannot express.
-        if len(parts) == 2 and parts[0] == "i18n" and parts[1].endswith(".json"):
-            langue = langue_demandee(parts[1][:-5])
+        if len(parts) == 2 and parts[0] == "i18n" and parts[1].endswith((".json", ".js")):
+            langue = langue_demandee(parts[1].rsplit(".", 1)[0])
             if not langue:
                 return self._json(404, {"error": "langue non proposée"})
+            if parts[1].endswith(".js"):
+                return self.serve_i18n_js(langue)
             return self.serve_static(f"i18n/{langue}.json")
 
         reponse = self._router("GET", parts, ident, query)
@@ -1565,18 +1567,56 @@ class Handler(BaseHTTPRequestHandler):
         # The type follows the extension. A `.js` served as `text/html` is refused by
         # the browser ("MIME type not executable"): the script does not execute,
         # window.i18n stays undefined, and the pages fail.
+        cache = "no-store"
         if nom.endswith(".json"):
             type_mime = "application/json"
+            # The dictionary only changes with the version. `no-store` forced a
+            # download on every page, which made the flash systematic.
+            if nom.startswith("i18n/"):
+                cache = "public, max-age=300"
         elif nom.endswith(".js"):
             type_mime = "text/javascript"
         elif nom.endswith(".css"):
             type_mime = "text/css"
         else:
             type_mime = "text/html"
+            # The page must be translated while it is parsed, not after: the
+            # dictionary arrives as a blocking script in the head and the `lang`
+            # attribute is right from the first byte. Without this, the page was
+            # painted in French and the header buttons changed width when the
+            # translation landed (measured 2026-12-01).
+            langue = getattr(self, "_langue", None) or LANGUE_REPLI
+            if langue != "fr":
+                if b'<html lang="fr"' in raw:
+                    raw = raw.replace(b'<html lang="fr"',
+                                      ('<html lang="%s"' % langue).encode("utf-8"), 1)
+                if b"</head>" in raw:
+                    balise = ('<script src="/i18n/%s.js"></script>'
+                              % langue).encode("utf-8")
+                    raw = raw.replace(b"</head>", balise + b"</head>", 1)
         self.send_response(200)
         self.send_header("Content-Type", f"{type_mime}; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def serve_i18n_js(self, langue):
+        """Serves the dictionary as a script, so the page can be translated
+        before it is painted.
+
+        The JSON route stays: pages tolerate a missing `window.i18n`, and the
+        fallback path in `i18n.js` keeps working if this file is not loaded.
+        """
+        corps = "window.__BOUEE_I18N=%s;\n" % json.dumps(
+            {"langue": langue, "dico": dictionnaire(langue)}, ensure_ascii=False)
+        # A literal `</` would close the script tag that carries the payload.
+        raw = corps.replace("</", "<\\/").encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        # Cacheable: the dictionary is identical for every visitor of a version.
+        self.send_header("Cache-Control", "public, max-age=300")
         self.end_headers()
         self.wfile.write(raw)
 

@@ -118,9 +118,20 @@
 
   async function charger(code) {
     if (!code || code === 'fr') { langue = 'fr'; dico = null; return; }
+    // The page carries the dictionary in a blocking script served by the
+    // application: nothing to fetch, so no text is ever painted in French and
+    // then swapped. The fetch below stays as the fallback for a page served
+    // without it (stale cache, another static host, embed widget out of date).
+    const pre = window.__BOUEE_I18N;
+    if (pre && pre.langue === code && pre.dico) {
+      dico = pre.dico;
+      langue = code;
+      document.documentElement.lang = code;
+      return;
+    }
     try {
       const r = await fetch('/i18n/' + encodeURIComponent(code) + '.json',
-                            {cache: 'no-store'});
+                            {cache: 'force-cache'});
       if (!r.ok) throw new Error('HTTP ' + r.status);
       dico = await r.json();
       langue = code;
