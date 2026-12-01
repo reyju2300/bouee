@@ -46,7 +46,7 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 
 | | |
 |---|---|
-| Code de service | 2 726 lignes, un fichier, commenté |
+| Code de service | 2 794 lignes, un fichier, commenté |
 | Mémoire au repos | **26 Mo** |
 | Base vide | **92 Ko**, un fichier SQLite |
 | Dépendances Python | **0** (12 imports, tous dans la bibliothèque standard) |
