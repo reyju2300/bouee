@@ -44,7 +44,7 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 
 | | |
 |---|---|
-| Codice del servizio | 2 726 righe, un file, commentato |
+| Codice del servizio | 2 794 righe, un file, commentato |
 | Memoria a riposo | **26 MB** |
 | Database vuoto | **92 KB**, un solo file SQLite |
 | Dipendenze Python | **0** (12 import, tutti dalla libreria standard) |

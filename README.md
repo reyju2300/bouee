@@ -45,7 +45,7 @@ need to see the requests and answer them.**
 
 | | |
 |---|---|
-| Service code | 2,726 lines, one file, commented |
+| Service code | 2,794 lines, one file, commented |
 | Memory at rest | **26 MB** |
 | Empty database | **92 KB**, a single SQLite file |
 | Python dependencies | **0** (12 imports, all standard library) |
