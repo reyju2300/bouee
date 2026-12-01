@@ -19,7 +19,7 @@ services:
     # Published image: nothing is built on the host. To build from source
     # instead (audit, platform without a published image):
     #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
-    image: codeberg.org/reyju/bouee:1.13.0
+    image: ghcr.io/reyju2300/bouee:1.13.0
     container_name: bouee
     restart: unless-stopped
     # Secrets (SMTP password). The file may stay empty: `env_file` only injects
@@ -144,7 +144,7 @@ services:
   # `sqlite3.backup()` produces a consistent snapshot even during writes.
   # ---------------------------------------------------------------------------
   sauvegarde:
-    image: codeberg.org/reyju/bouee-sauvegarde:1.0.2
+    image: ghcr.io/reyju2300/bouee-sauvegarde:1.0.2
     container_name: bouee-sauvegarde
     profiles: ["outils"]
     network_mode: none
@@ -177,7 +177,7 @@ services:
     # monitoring sets `COMPOSE_PROFILES=supervision` in `.env`, or runs
     # `docker compose --profile supervision up -d`.
     profiles: ["supervision"]
-    image: codeberg.org/reyju/bouee-exporter:1.1.3
+    image: ghcr.io/reyju2300/bouee-exporter:1.1.3
     logging:
       driver: json-file
       options:
