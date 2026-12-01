@@ -114,7 +114,7 @@ pose les en-têtes d'identité. Voir **[INSTALL.fr.md](INSTALL.fr.md)**.
 Pour l'essayer en une commande — sans proxy, sans `.env`, rien d'autre à configurer :
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest
 ```
 
 puis <http://localhost:8000>. Le mode démo ne doit **jamais** être activé sur une instance

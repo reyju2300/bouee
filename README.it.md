@@ -112,7 +112,7 @@ le intestazioni di identità. Vedi **[INSTALL.it.md](INSTALL.it.md)**.
 Per provarlo in un comando — senza proxy, senza `.env`, nient'altro da configurare:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest
 ```
 
 poi <http://localhost:8000>. La modalità demo non deve **mai** essere attiva su un'istanza

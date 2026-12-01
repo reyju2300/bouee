@@ -27,7 +27,7 @@ particulier.
 Sans proxy, sans compte, avec des données d'exemple :
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest
 ```
 
 Ouvrir <http://localhost:8000>. On arrive directement dans l'interface, en tant que S.A.V.
@@ -58,7 +58,7 @@ Puis :
 docker compose up -d
 ```
 
-Les images viennent de `codeberg.org/reyju`. Pour construire depuis les sources à la place — pour
+Les images viennent de `ghcr.io/reyju2300`. Pour construire depuis les sources à la place — pour
 lire et auditer le code, ou sur une plateforme sans image publiée :
 
 ```bash
