@@ -25,7 +25,7 @@ Sonst nichts: keine Datenbank zu installieren, kein Paketmanager, kein besondere
 Ohne Proxy, ohne Konto, mit Beispieldaten:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest
 ```
 
 <http://localhost:8000> öffnen. Man landet direkt in der Oberfläche, als Support-Team.
@@ -56,7 +56,7 @@ Dann:
 docker compose up -d
 ```
 
-Die Images stammen von `codeberg.org/reyju`. Um stattdessen aus dem Quelltext zu bauen — um den Code
+Die Images stammen von `ghcr.io/reyju2300`. Um stattdessen aus dem Quelltext zu bauen — um den Code
 zu lesen und zu prüfen, oder auf einer Plattform ohne veröffentlichtes Image:
 
 ```bash

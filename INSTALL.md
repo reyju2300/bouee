@@ -22,7 +22,7 @@ Nothing else: no database to install, no package manager, no specific network.
 No proxy, no account, with sample data:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest
 ```
 
 Open <http://localhost:8000>. You land straight in the interface, as the support team.
@@ -52,7 +52,7 @@ Then:
 docker compose up -d
 ```
 
-The images come from `codeberg.org/reyju`. To build from source instead — to read and audit the
+The images come from `ghcr.io/reyju2300`. To build from source instead — to read and audit the
 code, or on a platform without a published image:
 
 ```bash

@@ -5,7 +5,7 @@
 # Same stack, same settings: only the three images come from the local source
 # tree, tagged `:dev` so a later `pull` cannot overwrite what you built.
 # Use it to read and audit the code, to run on a platform without a published
-# image, or to work without access to Codeberg.
+# image, or to work without access to GitHub.
 services:
 
   bouee:
