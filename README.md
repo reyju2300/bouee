@@ -116,7 +116,7 @@ sets the identity headers. See **[INSTALL.md](INSTALL.md)**.
 To try it in one command — no proxy, no `.env`, nothing else to configure:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest
 ```
 
 then <http://localhost:8000>. Demo mode must **never** be enabled on an instance reachable from the

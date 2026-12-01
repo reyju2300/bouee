@@ -119,7 +119,7 @@ der die Identitäts-Kopfzeilen setzt. Siehe **[INSTALL.de.md](INSTALL.de.md)**.
 Zum Ausprobieren mit einem Befehl — ohne Proxy, ohne `.env`, sonst nichts einzurichten:
 
 ```bash
-docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data codeberg.org/reyju/bouee:latest
+docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest
 ```
 
 dann <http://localhost:8000>. Der Demo-Modus darf **niemals** auf einer aus dem Internet
