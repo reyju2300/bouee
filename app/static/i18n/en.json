@@ -285,5 +285,6 @@
  "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.": "One mail per case, until someone on the team has read it.",
  "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Your identity provider supplies no address: the choice has no effect.",
  "agent IA": "AI agent",
- "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "You are talking to an automatic assistant (AI agent). A person from support can take over."
+ "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "You are talking to an automatic assistant (AI agent). A person from support can take over.",
+ "À propos de l'annonce « {titre} » :": "About the announcement « {titre} » :"
 }

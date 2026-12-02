@@ -143,7 +143,14 @@ header button,header a{margin:0}
    141px between / and /config, 15px between /config and /messages). Absolute
    and not simply centred in the row, otherwise a longer title would push them
    again. */
-header{position:relative}
+/* Chrome commun aux trois pages qui appellent entete() : il était recopié à
+   l'identique, avec des valeurs déjà divergentes (gap .6 dans les pages, .55 ici). */
+header{padding:.9rem 1.1rem;border-bottom:1px solid var(--line);display:flex;
+  align-items:center;gap:.6rem;position:relative}
+header h1{font-size:1rem;margin:0;font-weight:600}
+header .logo{flex:0 0 auto;display:block}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 header #titre-page{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   font-size:1rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   /* The width it may use is what the buttons leave on each side, not a
@@ -155,6 +162,7 @@ header #titre-page{position:absolute;left:50%;top:50%;transform:translate(-50%,-
     background:transparent;border:0;padding:.15rem .3rem;margin:-.15rem -.3rem;
     border-radius:.5rem;cursor:pointer;font:inherit}
   header .home:hover{background:#ffffff10}
+  header .home:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   header .lien{background:transparent;border:1px solid var(--line);color:var(--muted);
     border-radius:.4rem;padding:.3rem .5rem;cursor:pointer;font-size:.95rem;text-decoration:none;
     line-height:1;display:inline-flex;align-items:center}

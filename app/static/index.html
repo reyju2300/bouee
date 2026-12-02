@@ -9,20 +9,10 @@
   :root{--bg:#1c1c1e;--card:#2c2c2e;--line:#3a3a3c;--text:#f5f5f7;--muted:#a1a1a6;--blue:#0a84ff;--mine:#0a84ff22;--amber:#f59e0b}
   *{box-sizing:border-box}
   html,body{height:100%}
-  body{margin:0;background:var(--bg);color:var(--text);
-       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-       display:flex;flex-direction:column;overflow:hidden}
-  header{padding:.9rem 1.1rem;border-bottom:1px solid var(--line);display:flex;
-         align-items:center;gap:.6rem;flex:0 0 auto}
-  header h1{font-size:1rem;margin:0;font-weight:600}
-  header .logo{flex:0 0 auto;display:block}
-  /* The logo and the title lead back to the list: this is the only "home" of the
-     application, and it has to behave like a button, not like a decorative image. */
-  header .home{display:flex;align-items:center;gap:.6rem;background:transparent;border:0;
-               padding:.15rem .3rem;margin:-.15rem -.3rem;color:inherit;cursor:pointer;border-radius:.5rem}
-  header .home:hover{background:#ffffff10}
-  header .home:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-  header .who{margin-left:auto;color:var(--muted);font-size:.78rem}
+  /* La base du corps et le chrome de l'en-tête sont dans ui.js ; il ne reste ici
+     que ce qui est propre à la page. */
+  body{display:flex;flex-direction:column;overflow:hidden}
+  header{flex:0 0 auto}
   main{flex:1 1 auto;display:flex;min-height:0;overflow:hidden}
   /* ---------- conversation list column ---------- */
   #liste{width:19rem;border-right:1px solid var(--line);overflow:auto;flex:0 0 auto;display:flex;flex-direction:column}
@@ -254,8 +244,7 @@ function bulle(m) {
   if (m.premier_agent) {
     // En français : `i18n.js` retient ce nœud comme origine. Y écrire la valeur
     // déjà traduite figerait la langue.
-    d.append(texte('div', 'note-ia', "Vous dialoguez avec un assistant automatique "
-      + "(agent IA). Un humain du S.A.V. peut prendre le relais."));
+    d.append(texte('div', 'note-ia', "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais."));
   }
   if (m.body) d.append(texte('div', '', m.body));        // never innerHTML
   const meta = texte('div', 'meta');
@@ -614,7 +603,7 @@ async function chargerAnnonces() {
           const suj = document.querySelector('#newSujet'), cor = document.querySelector('#newCorps');
           if (suj && cor) {
             suj.value = a.title.slice(0, 120);
-            cor.value = 'À propos de l\'annonce « ' + a.title + ' » :\n\n';
+            cor.value = T('À propos de l\'annonce « {titre} » :', {titre: a.title}) + '\n\n';
             cor.focus();
           }
         }, 50);

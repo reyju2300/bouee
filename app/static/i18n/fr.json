@@ -285,5 +285,6 @@
  "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.": "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.",
  "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.",
  "agent IA": "agent IA",
- "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais."
+ "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.",
+ "À propos de l'annonce « {titre} » :": "À propos de l'annonce « {titre} » :"
 }
