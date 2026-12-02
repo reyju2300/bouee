@@ -89,7 +89,7 @@
   #bandeau .ann .actions{display:flex;gap:.4rem;flex:0 0 auto}
   #bandeau button{font-size:.75rem;padding:.3rem .6rem;border-radius:.5rem}
   #bandeau button.doux{background:transparent;border:1px solid #6b5220;color:#fcd34d;font-weight:500}
-  header a.lien{text-decoration:none;display:none;color:var(--muted);font-size:1.15rem;
+  header a.lien{text-decoration:none;color:var(--muted);font-size:1.15rem;
                 line-height:1;padding:.3rem .45rem;border-radius:.5rem}
   header a.lien:hover{color:var(--text);background:#ffffff10}
   header a.lien:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -760,8 +760,6 @@ function dessinerFiltres(presentes) {
   }
   boites = Object.fromEntries((moi.boxes || []).map(b => [b.id, b.label]));
   etiquettes = Object.fromEntries((moi.topics || []).map(t => [t.id, t.label]));
-  if (moi.agent) { $('#config').style.display = 'inline-block';
-                   $('#messages').style.display = 'inline-block'; }
   await rafraichirListe();          // afficherFils draws the filter from the conversations
   document.body.classList.add('mobile-conv');
   // ?conv=<id> opens a conversation directly: this is what the

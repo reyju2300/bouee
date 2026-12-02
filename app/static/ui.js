@@ -255,8 +255,10 @@ function entete(o) {
       h.querySelector('#qui').textContent =
         (me.name || me.user) + (me.agent ? ' · S.A.V.' : '');
     }
-    // The support inbox appears only for the support team. A user clicking it
-    // would land on a refusal: the icon has no meaning for them.
-    if (me.agent) h.querySelector('#messages').style.display = '';
+    // The support inbox appears only for the support team: a user clicking it
+    // would land on a refusal. The value is explicit — an empty one falls back
+    // on the page CSS, and `index.html` used to hide both links there. One
+    // writer only: this one.
+    if (me.agent) h.querySelector('#messages').style.display = 'inline-flex';
   }).catch(() => {});
 }
