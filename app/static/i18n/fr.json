@@ -107,7 +107,6 @@
  "Rien à lire. Tout est à jour.": "Rien à lire. Tout est à jour.",
  "Réglages": "Réglages",
  "Réglages enregistrés. Ils prennent effet au message suivant, sans redémarrage.": "Réglages enregistrés. Ils prennent effet au message suivant, sans redémarrage.",
- "Réglages — ne prennent effet qu'après « Enregistrer »": "Réglages — ne prennent effet qu'après « Enregistrer »",
  "Réponse à": "Réponse à",
  "Résumé (contenu = résumé)": "Résumé (contenu = résumé)",
  "Résumé — « un message vous attend » + lien": "Résumé — « un message vous attend » + lien",
@@ -295,5 +294,9 @@
  "Accusé de réception à l'ouverture d'un cas": "Accusé de réception à l'ouverture d'un cas",
  "Préférences enregistrées.": "Préférences enregistrées.",
  "valeur attendue : oui, non, ou vide": "valeur attendue : oui, non, ou vide",
- "aucune préférence à enregistrer": "aucune préférence à enregistrer"
+ "aucune préférence à enregistrer": "aucune préférence à enregistrer",
+ "Mon compte": "Mon compte",
+ "Le service": "Le service",
+ "Ces réglages valent pour toutes les personnes et toutes les conversations.": "Ces réglages valent pour toutes les personnes et toutes les conversations.",
+ "Ces réglages ne prennent effet qu'après « Enregistrer »": "Ces réglages ne prennent effet qu'après « Enregistrer »"
 }

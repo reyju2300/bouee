@@ -107,7 +107,6 @@
  "Rien à lire. Tout est à jour.": "Nichts zu lesen. Alles ist aktuell.",
  "Réglages": "Einstellungen",
  "Réglages enregistrés. Ils prennent effet au message suivant, sans redémarrage.": "Einstellungen gespeichert. Sie wirken ab der nächsten Nachricht, ohne Neustart.",
- "Réglages — ne prennent effet qu'après « Enregistrer »": " Einstellungen — wirken erst nach « Speichern »",
  "Réponse à": "Antwort auf",
  "Résumé (contenu = résumé)": " Zusammenfassung (Inhalt = Zusammenfassung)",
  "Résumé — « un message vous attend » + lien": "Zusammenfassung — « eine Nachricht wartet auf Sie » + Link",
@@ -295,5 +294,9 @@
  "Accusé de réception à l'ouverture d'un cas": "Eingangsbestätigung beim Öffnen eines Falls",
  "Préférences enregistrées.": "Einstellungen gespeichert.",
  "valeur attendue : oui, non, ou vide": "erwarteter Wert: oui, non oder leer",
- "aucune préférence à enregistrer": "keine Einstellung zu speichern"
+ "aucune préférence à enregistrer": "keine Einstellung zu speichern",
+ "Mon compte": "Mein Konto",
+ "Le service": "Der Dienst",
+ "Ces réglages valent pour toutes les personnes et toutes les conversations.": "Diese Einstellungen gelten für alle Personen und alle Unterhaltungen.",
+ "Ces réglages ne prennent effet qu'après « Enregistrer »": "Diese Einstellungen gelten erst nach « Speichern »"
 }

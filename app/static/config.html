@@ -37,6 +37,13 @@
          font:inherit;font-weight:600;cursor:pointer}
   button:disabled{opacity:.5}
   button.secondaire{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
+  /* Two zones on this page: what belongs to the person, and what belongs to
+     the service. The heading says which, once — the cards below explain
+     themselves. */
+  .zone{margin:1.5rem 0 .1rem}
+  .zone:first-child{margin-top:0}
+  .zone h2{font-size:1.05rem;margin:0}
+  .zone p{color:var(--muted);font-size:.8rem;margin:.15rem 0 0}
   .stats{display:flex;gap:1.4rem;flex-wrap:wrap}
   .stat b{display:block;font-size:1.3rem}
   .stat span{color:var(--muted);font-size:.75rem}
@@ -136,6 +143,15 @@ let bilanImport = null;
 // the block is rebuilt from these values.
 let moi = null;
 
+function titreZone(titre, aide) {
+  const d = document.createElement('div'); d.className = 'zone';
+  const h = document.createElement('h2'); h.textContent = titre;
+  d.append(h);
+  if (aide) { const p = document.createElement('p'); p.textContent = aide; d.append(p); }
+  const zone = $('#zone'); zone.append(d);
+  return d;
+}
+
 function dessinerPrefs() {
   const zone = $('#zone');
   const sec = document.createElement('section');
@@ -206,7 +222,10 @@ function dessiner(d) {
   // Redrawn on every pass because `recharger()` empties the zone; an
   // unsaved preference comes back to its stored value, which is the same
   // rule as the settings below.
+  titreZone('Mon compte');
   dessinerPrefs();
+  titreZone('Le service', "Ces réglages valent pour toutes les personnes et toutes les "
+                          + "conversations.");
   const reg = Object.fromEntries(d.reglages.map(r => [r.cle, r]));
 
   // --- statistics
@@ -507,7 +526,7 @@ function dessiner(d) {
 
   const groupe = document.createElement('div'); groupe.className = 'groupe';
   const titreGroupe = document.createElement('h2'); titreGroupe.className = 'titre-groupe';
-  titreGroupe.textContent = 'Réglages — ne prennent effet qu\'après « Enregistrer »';
+  titreGroupe.textContent = 'Ces réglages ne prennent effet qu\'après « Enregistrer »';
   const pied = document.createElement('div'); pied.className = 'groupe-pied';
   pied.append(btn, msg);
   groupe.append(titreGroupe, sec2, secMail, pied);

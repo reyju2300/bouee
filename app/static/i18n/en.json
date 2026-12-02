@@ -107,7 +107,6 @@
  "Rien à lire. Tout est à jour.": "Nothing to read. Everything is up to date.",
  "Réglages": "Settings",
  "Réglages enregistrés. Ils prennent effet au message suivant, sans redémarrage.": "Settings saved. They take effect on the next message, without a restart.",
- "Réglages — ne prennent effet qu'après « Enregistrer »": " Settings — only take effect after “Save”",
  "Réponse à": "Reply to",
  "Résumé (contenu = résumé)": " Summary (content = summary)",
  "Résumé — « un message vous attend » + lien": "Summary — “a message is waiting for you” + link",
@@ -295,5 +294,9 @@
  "Accusé de réception à l'ouverture d'un cas": "Acknowledgement when a case is opened",
  "Préférences enregistrées.": "Preferences saved.",
  "valeur attendue : oui, non, ou vide": "expected value: oui, non or empty",
- "aucune préférence à enregistrer": "no preference to save"
+ "aucune préférence à enregistrer": "no preference to save",
+ "Mon compte": "My account",
+ "Le service": "The service",
+ "Ces réglages valent pour toutes les personnes et toutes les conversations.": "These settings apply to everyone and to every conversation.",
+ "Ces réglages ne prennent effet qu'après « Enregistrer »": "These settings take effect only after « Save »"
 }
