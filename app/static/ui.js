@@ -124,13 +124,10 @@ const LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" width="24" height="24"
   + '<rect x="12" y="208" width="96" height="96" rx="10"/>'
   + '<rect x="404" y="208" width="96" height="96" rx="10"/></g></svg>';
 
-// Two helpers every page needs, defined here and nowhere else: a `const` is
-// global across classic scripts, so a second definition in a page raises
-// `Identifier '$' has already been declared` — and that stops the whole script,
-// which looks like a blank page (measured 2026-11-27 on `MAX_PHOTO`).
+// Définis ici et nulle part ailleurs : un `const` est global entre scripts
+// classiques, une seconde définition lève et coupe tout le script.
 const $ = (s) => document.querySelector(s);
-// Translation of a string built by script or passed to an attribute:
-// `i18n.js` translates the DOM, it does not see an `alert()` nor an `alt`.
+// Traduit une chaîne construite par script : `i18n.js` ne voit ni `alert()` ni `alt`.
 const T = (s, v) => (window.i18n && window.i18n.T) ? window.i18n.T(s, v) : s;
 
 // The two header icons are SVG, not emoji: a headless browser has no emoji font

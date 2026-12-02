@@ -37,9 +37,7 @@
          font:inherit;font-weight:600;cursor:pointer}
   button:disabled{opacity:.5}
   button.secondaire{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
-  /* Two zones on this page: what belongs to the person, and what belongs to
-     the service. The heading says which, once — the cards below explain
-     themselves. */
+  /* Deux zones : ce qui est à la personne, ce qui est au service. */
   .zone{margin:1.5rem 0 .1rem}
   .zone:first-child{margin-top:0}
   .zone h2{font-size:1.05rem;margin:0}
@@ -163,8 +161,7 @@ function dessinerPrefs() {
     sel.append(o);
   }
 
-  // The same box, two meanings: a user is warned that the support team
-  // answered; a member of the team is warned that a case is waiting for them.
+  // La même case, deux sens : réponse reçue, ou cas qui attend l'équipe.
   const equipe = !!(moi && moi.agent);
   const adresse = (moi && moi.email) || '';
 
@@ -176,9 +173,8 @@ function dessinerPrefs() {
   labM.textContent = equipe ? "Recevoir un mail quand un cas m'attend"
                             : 'Recevoir un mail quand le S.A.V. répond';
   bascM.append(caseM, labM);
-  // The box stays usable when the instance has mails off: the choice is kept
-  // for the day the support team turns them on. A disabled box would read as a
-  // bug rather than as a policy.
+  // La case reste utilisable mails coupés : le choix vaut pour le jour où ils
+  // seront activés.
   const aideM = document.createElement('p'); aideM.className = 'aide';
   if (equipe && !adresse) {
     aideM.textContent = "Aucune adresse n'est fournie par votre fournisseur "
@@ -193,8 +189,7 @@ function dessinerPrefs() {
     aideM.textContent = "Un seul mail par série de réponses non lues, dans votre langue.";
   }
 
-  // The acknowledgement is written when a case is opened. A member of the team
-  // opens none: the box would be a control that does nothing.
+  // L'accusé s'écrit à l'ouverture d'un cas : l'équipe n'en ouvre pas.
   let bascA = null;
   if (!equipe) {
     bascA = document.createElement('div'); bascA.className = 'bascule';

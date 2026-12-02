@@ -511,35 +511,18 @@ def texte_reglage(cfg, cle, langue):
 
 
 def langue_de_user(conn, user):
-    """Language of a person when writing to them from someone else's request:
-    the answer mail, the automatic closure of a case belonging to a third party.
-
-    A thin reading of `pref_user`: one place knows how a preference is stored and
-    what an empty value means. Two independent readers of the same table had
-    drifted apart once already.
-    """
+    # Langue du destinataire quand on lui écrit depuis la requête de quelqu'un d'autre.
     return pref_user(conn, user)["langue"] or LANGUE_REPLI
 
 
 def pref_user(conn, user):
-    """Recorded preferences of one person: language, mail, acknowledgement.
-
-    Empty strings mean "no choice": the caller falls back on the instance
-    setting. One read, used by the mail notifier, the acknowledgement and
-    `/api/me` — the three places that must know before answering. A database
-    from before v9 has no such columns: the read then returns the defaults
-    instead of breaking the request.
-    """
+    # Vide = pas de choix, on suit l'instance. Seul lecteur de `preferences`.
     out = {"langue": "", "mail": "", "accuse": "", "email": "", "boxes": "", "agent": ""}
-    try:
-        r = conn.execute("SELECT langue, mail, accuse, email, boxes, agent FROM preferences"
-                         " WHERE user=?",
-                         (user,)).fetchone()
-        if r:
-            for cle in out:
-                out[cle] = (r[cle] or "").strip()
-    except Exception as e:
-        log("erreur", f"lecture des préférences de {user!r} : {type(e).__name__}")
+    r = conn.execute("SELECT langue, mail, accuse, email, boxes, agent FROM preferences"
+                     " WHERE user=?", (user,)).fetchone()
+    if r:
+        for cle in out:
+            out[cle] = (r[cle] or "").strip()
     if out["langue"] not in LANGUES:
         out["langue"] = ""
     for cle in ("mail", "accuse"):
@@ -548,13 +531,10 @@ def pref_user(conn, user):
     return out
 
 
-def _memoriser_contact(conn, ident, boites):
-    """Keeps the address and the boxes of a person, as Authelia declares them.
-
-    Written only when something changes: `/api/me` is called once per page load,
-    so an unconditional write would be a write per visit for nothing. A machine
-    token has no address and no boxes of its own: it is skipped.
-    """
+def _contact(conn, ident, boites):
+    # Adresse et boîtes d'une personne : un mail part sans requête, il n'y aura
+    # plus de proxy à interroger. Écrit seulement si ça change.
+    
     if ident.get("bot"):
         return
     email = (ident.get("email") or "").strip()
@@ -645,21 +625,13 @@ def _oublier_notification(message_id):
 
 
 def _sujet_mail(texte):
-    """Subject line of a notification, on one line, bounded.
-
-    A line break made the mail library raise ValueError; the notification row
-    being already written, UNIQUE then killed every mail of the conversation, and
-    the exception also allowed a forged log line. Neutralised at write time.
-    """
+    # Un saut de ligne faisait lever ValueError, et la ligne déjà écrite tuait
+    # ensuite tous les mails de la conversation.
     return re.sub(r"[\r\n]+", " ", f"[{TITRE}] {texte}")[:120]
 
 
 def _tracer(conn, conv_id, message_id, dest, sujet, cfg):
-    """Writes the notification row BEFORE sending: it carries the anti-duplicate.
-
-    Returns (inserted, simulation). `inserted` is False when a row already exists
-    for this message — the caller then stops, that is the whole rule.
-    """
+    # La ligne fait l'anti-doublon : elle s'écrit avant l'envoi.
     simulation = cfg.get("mail_simulation") == "1"
     cur = conn.execute(
         "INSERT OR IGNORE INTO notifications"
@@ -671,11 +643,7 @@ def _tracer(conn, conv_id, message_id, dest, sujet, cfg):
 
 
 def _expedier(dest, sujet, corps, simulation, message_id, marque="[mail simulé]"):
-    """Sends the mail, or says it in the journal.
-
-    A failure erases the trace: the next event retries instead of believing a
-    mail went out. Both audiences share this, not their rules.
-    """
+    # Un échec efface la trace : l'événement suivant réessaiera.
     if simulation:
         log("normal", f"{marque} → {dest} · {sujet}")
         return
@@ -704,10 +672,8 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
                                 (conv_id,)).fetchone()
             if not conv:
                 return
-            # A personal refusal wins over the instance setting: whoever asked for
-            # no mail gets none, closure included. The instance stays sovereign
-            # the other way round — `mail_actif` returned above, so a `oui` never
-            # turns the mails back on.
+            # Le refus personnel l'emporte, clôture comprise ; l'instance reste
+            # souveraine dans l'autre sens (mail_actif a déjà tranché plus haut).
             if pref_user(conn, conv["owner"])["mail"] == "non":
                 log("normal", f"[mail] {conv['owner']!r} ne souhaite pas de mail — rien envoyé")
                 return
@@ -783,13 +749,8 @@ def notifier_mail_async(*args, **kwargs):
 
 
 def corps_mail_sav(sujet_conv, lien, langue=LANGUE_REPLI):
-    """Body of the mail that warns the team.
-
-    Short on purpose: it is a summons to open a case, not a copy of the thread.
-    One mail goes to several people at once, so the text is written in the
-    fallback language of the instance — a per-person text would need one mail
-    per member, and `notifications.message_id` is unique.
-    """
+    # Court à dessein : une convocation, pas le fil. Plusieurs destinataires en
+    # un seul mail, donc la langue de repli.
     corps = (f"{tr('Bonjour,', langue)}\n\n"
              f"{tr('Un nouveau message attend une réponse dans « {sujet} ».',
                   langue, sujet=sujet_conv)}\n\n")
@@ -799,16 +760,7 @@ def corps_mail_sav(sujet_conv, lien, langue=LANGUE_REPLI):
 
 
 def notifier_sav(conv_id, message_id):
-    """Warns the support team by mail that a case is waiting.
-
-    One mail per case and per series: as long as nobody has read the case, a new
-    message from the user sends no other one. The read mark is shared
-    (`agent_read_upto`) — the first one who opens the thread speaks for all.
-
-    Recipients: the members who asked for it (`mail='oui'`) and whose boxes cover
-    the case. The box carries the group, the person carries the choice. Their
-    address is the one Authelia declared at their last visit.
-    """
+    """Prévient l'équipe qu'un cas attend : un mail par cas, pas par message."""
     try:
         with tx() as conn:
             cfg = reglages(conn)
@@ -1138,20 +1090,9 @@ def _migrer_v8(conn):
 
 
 def _migrer_v9(conn):
-    """v9: two personal preferences next to the language.
-
-    `''` means "no choice, follow the instance": the mail follows `mail_actif`,
-    the acknowledgement is written. A row may carry an empty language — someone
-    who only chose their mail — and `pref_user` reads it back as "no
-    preference": the empty string is never a language on offer.
-
-    `email` and `boxes` are not preferences: they are what Authelia declares
-    about the person, kept here because a mail leaves without a request — at
-    sending time there is no proxy to ask who is who, nor which boxes they see.
-    """
-    # Every migration replays on each start: adding a column twice raises
-    # `duplicate column name`, and the application then refuses to boot — the
-    # suite caught it on the second launch (test_v25, 2026-12-02).
+    """v9 : préférences personnelles (mail, accusé) et contexte d'envoi."""
+    # Une migration rejoue à chaque démarrage : un ADD COLUMN nu lève
+    # « duplicate column name » au deuxième lancement (test_v25, 2026-12-02).
     colonnes = {r["name"] for r in conn.execute("PRAGMA table_info(preferences)")}
     for nom in ("mail", "accuse", "email", "boxes", "agent"):
         if nom not in colonnes:
@@ -1224,12 +1165,7 @@ EXT_PIECE = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
 
 def _champ(data, cle, defaut="", maxi=0):
-    """One text field of a JSON body: stripped, truncated, defaulted.
-
-    Nine places wrote `str(data.get("x") or "").strip()[:MAX]` by hand. One
-    definition means one behaviour — and a default is only a default: a falsy
-    value falls back exactly as before.
-    """
+    # Un champ texte du corps : nettoyé, tronqué, avec son défaut.
     valeur = str((data or {}).get(cle) or defaut).strip()
     return valeur[:maxi] if maxi else valeur
 
@@ -1286,22 +1222,11 @@ def purger_pieces_orphelines(jours=1):
     return len(rows)
 
 
-def jetons_agents_existent():
-    """True as soon as one agent token is stored.
-
-    The historical token (`BOUEE_TOKEN`, "all the boxes", revocable from nowhere)
-    is a bootstrap for a fresh install. Accepting it next to real tokens makes
-    revocation ineffective — and when both carry the same value, revoking the
-    named token silently hands over to the wider path instead of cutting access
-    (measured on 2026-12-02: revoked token answered 200). Hence: the bootstrap
-    only works while the table is empty. A failed read refuses it rather than
-    opening a door.
-    """
-    try:
-        with tx() as conn:
-            return conn.execute("SELECT 1 FROM agent_tokens LIMIT 1").fetchone() is not None
-    except sqlite3.Error:
-        return True
+def _jetons():
+    # BOUEE_TOKEN n'est qu'un amorçage : il ne vaut que tant qu'aucun jeton nommé
+    # n'existe, sinon une révocation ne coupe rien (mesuré le 2026-12-02).
+    with tx() as conn:
+        return conn.execute("SELECT 1 FROM agent_tokens LIMIT 1").fetchone() is not None
 
 
 def jeton_agent(jeton):
@@ -1375,7 +1300,7 @@ class Handler(BaseHTTPRequestHandler):
             # Compatibility: the old single token of the environment variable.
             # It means "all the boxes" and cannot manage other tokens.
             if BOT_TOKEN and secrets.compare_digest(jeton, BOT_TOKEN):
-                if jetons_agents_existent():
+                if _jetons():
                     log("normal", "[jeton] jeton historique refusé : des jetons d'agent existent")
                     return None
                 name = (self.headers.get("X-Bouee-Actor") or "agent").strip()[:64]
@@ -1490,13 +1415,8 @@ class Handler(BaseHTTPRequestHandler):
         return ident["agent"] and conv["box"] in self._boites_lues(ident)
 
     def _ouverture(self, ident, data):
-        """Shared validation of a case opening: box, label, subject, body.
-
-        Returns `(valeurs, None)` or `(None, (code, payload))`. The refusal is
-        written by the caller, in one place — the router's rule since the audit of
-        2026-11-27: `_json` writes the response and returns None, so a guard
-        returning it would let the handler run anyway.
-        """
+        # Validation commune aux deux routes qui ouvrent un cas ; le refus est
+        # écrit par l'appelant (une garde qui renvoie _json laisserait passer).
         box = _champ(data, "box", DEFAULT_BOX)
         if box not in BOX_BY_ID:
             return None, (400, {"error": "boîte inconnue"})
@@ -1722,7 +1642,7 @@ class Handler(BaseHTTPRequestHandler):
         with tx() as conn:
             etiquettes = lire_topics(conn)
             boites = self._boites_lues(ident)
-            _memoriser_contact(conn, ident, boites)
+            _contact(conn, ident, boites)
             pref = pref_user(conn, ident["user"])
             mail_instance = reglages(conn).get("mail_actif") == "1"
         return self._json(200, {
@@ -1740,9 +1660,7 @@ class Handler(BaseHTTPRequestHandler):
             # opening `/api/config`, which stays reserved to the support team.
             "mail": pref["mail"], "accuse": pref["accuse"],
             "mail_instance": mail_instance,
-            # The address the identity provider declared. Shown to its owner
-            # only: the settings page warns when there is none, because a mail
-            # without an address is a box that does nothing.
+            # Adresse déclarée par le fournisseur d'identité (montrée à son porteur).
             "email": pref["email"],
             "lu": sorted(boites),
         })
@@ -1816,9 +1734,7 @@ class Handler(BaseHTTPRequestHandler):
                 choix[cle] = valeur
         if not choix:
             return self._json(400, {"error": "aucune préférence à enregistrer"})
-        # Read, merge, write: sending only `mail` must not wipe the language.
-        # An empty language is legal in the table — someone who only chose their
-        # mail — and `pref_user` reads it back as "no preference".
+        # Lecture-fusion-écriture : envoyer `mail` seul ne doit pas effacer la langue.
         with tx() as conn:
             actuel = pref_user(conn, ident["user"])
             actuel.update(choix)
@@ -2117,10 +2033,7 @@ class Handler(BaseHTTPRequestHandler):
                 "  FROM messages m LEFT JOIN pieces p ON p.msg_id = m.id"
                 " WHERE m.conv_id=? AND m.created_at<=? AND m.id>? ORDER BY m.id",
                 (conv_id, int(time.time()), apres)).fetchall()
-            # The first answer written by an agent token: the interface puts the
-            # disclosure line there, once per case ("informed at the latest at the
-            # first interaction"). Computed here rather than stored as a flag,
-            # so it stays true whatever the order of arrival.
+            # Première réponse d'un agent : l'interface y pose la mention IA.
             premier_agent = conn.execute(
                 "SELECT MIN(id) FROM messages WHERE conv_id=? AND role='agent'",
                 (conv_id,)).fetchone()[0]
@@ -2652,9 +2565,7 @@ class Handler(BaseHTTPRequestHandler):
             log("normal", f"ouverture de cas refusée : {type(e).__name__}: {e}")
             return self._json(503, {"error": "Service momentanément indisponible, "
                                              "réessayez dans un instant."})
-        # The team is warned outside the request, like the user side: a slow
-        # SMTP must not hold the answer. Only a request from a user opens a
-        # case here — a member of the team opens none.
+        # Hors requête comme côté utilisateur ; seule une demande d'utilisateur ouvre un cas.
         if role == "user":
             notifier_sav_async(conv_id, msg_id)
         return self._json(201, {"ok": True, "id": conv_id, "msg_id": msg_id,
@@ -3057,7 +2968,7 @@ if __name__ == "__main__":
     log("normal", f"en-têtes d'identité crus depuis {PROXYS_DE_CONFIANCE!r}"
                   f" — {len(ips_proxy())} adresse(s) résolue(s)")
     if BOT_TOKEN:
-        if jetons_agents_existent():
+        if _jetons():
             log("erreur", "BOUEE_TOKEN IGNORÉ : des jetons d'agent existent en base."
                           " Retirez la variable ou révoquez les jetons — un seul régime à la fois.")
         else:

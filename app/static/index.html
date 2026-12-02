@@ -120,9 +120,8 @@
              color:var(--text);font:inherit;font-size:.8rem}
   #recherche::placeholder{color:var(--muted)}
   #recherche:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-  /* Disclosure of an automatic answer: a pill in the message header, always
-     visible, and one line above the first one of a case. The agent cannot
-     remove them — they are drawn from `role`, not from the text it writes. */
+  /* Mention IA : pastille dans l'en-tête de la bulle, ligne sur la première
+     réponse d'un agent. Dessinées depuis `role`, donc non retirables. */
   .badge-ia{display:inline-block;margin-left:.45rem;padding:.02rem .4rem;border-radius:999px;
     border:1px solid #2f6fd0;color:#8ab4f8;font-size:.66rem;letter-spacing:.02em}
   .note-ia{color:var(--muted);font-size:.76rem;line-height:1.35;margin:0 0 .45rem;
@@ -253,8 +252,8 @@ function bulle(m) {
     d.append(a);
   }
   if (m.premier_agent) {
-    // French text on purpose: `i18n.js` traduit un nœud texte et retient cette
-    // chaîne comme origine. Écrire ici la valeur déjà traduite figerait la langue.
+    // En français : `i18n.js` retient ce nœud comme origine. Y écrire la valeur
+    // déjà traduite figerait la langue.
     d.append(texte('div', 'note-ia', "Vous dialoguez avec un assistant automatique "
       + "(agent IA). Un humain du S.A.V. peut prendre le relais."));
   }
@@ -264,9 +263,7 @@ function bulle(m) {
     meta.append(texte('span', '', 'Accusé automatique · ' + heure(m.created_at)));
   } else {
     meta.append(texte('span', '', m.author));
-    // `role` comes from the server: a human of the team writes as 'sav', a token
-    // as 'agent'. The user already saw the author masked as « Le S.A.V. » — the
-    // pill says who really answered.
+    // `role` vient du serveur : 'sav' pour un humain, 'agent' pour un jeton.
     if (m.role === 'agent') meta.append(texte('span', 'badge-ia', 'agent IA'));
     meta.append(texte('span', '', '· ' + heure(m.created_at)));
     if (m.topic) meta.append(etiquette(m.topic));
