@@ -125,8 +125,8 @@
       <source src="bouee-demo.mp4" type="video/mp4">
     </video>
     <figcaption
-      data-en="23 seconds: answering a case, opening one with a photo, then switching the whole interface to French."
-      data-fr="23 secondes : répondre à un cas, en ouvrir un avec une photo, puis basculer toute l'interface en français.">23 seconds: answering a case, opening one with a photo, then switching the whole interface to French.</figcaption>
+      data-en="23 seconds: answering a case, then opening one with a photo."
+      data-fr="23 secondes : répondre à un cas, puis en ouvrir un avec une photo.">23 seconds: answering a case, then opening one with a photo.</figcaption>
   </figure>
 
   <h2 data-en="Why it is small" data-fr="Pourquoi c'est petit"></h2>
@@ -142,9 +142,19 @@
          data-fr="Tout tient dans un seul fichier SQLite. On le copie, on a ses données — pas de dump, pas d'export, pas de second conteneur.">Everything lives in one SQLite file. Copy it, and you have your data back — no dump, no export, no second container.</p>
     </div>
     <div class="point">
-      <h3 data-en="Four languages, one preference each" data-fr="Quatre langues, une préférence par personne">Four languages, one preference each</h3>
-      <p data-en="French, German, Italian and English — the settings page included. Each person reads and writes in their own language, stored per account."
-         data-fr="Français, allemand, italien et anglais — la page de paramètres comprise. Chacun lit et écrit dans sa langue, enregistrée par compte.">French, German, Italian and English — the settings page included. Each person reads and writes in their own language, stored per account.</p>
+      <h3 data-en="Settings of your own" data-fr="Chacun ses réglages">Settings of your own</h3>
+      <p data-en="Four languages, and each person decides what reaches them: their language, whether the team's mail arrives, whether opening a case sends them an acknowledgement. An empty choice follows the instance."
+         data-fr="Quatre langues, et chacun décide de ce qui lui parvient : sa langue, si les mails de l'équipe arrivent, si l'ouverture d'un cas lui envoie un accusé. Un choix vide suit l'instance.">Four languages, and each person decides what reaches them: their language, whether the team's mail arrives, whether opening a case sends them an acknowledgement. An empty choice follows the instance.</p>
+    </div>
+    <div class="point">
+      <h3 data-en="The team can be summoned" data-fr="Le S.A.V. se convoque">The team can be summoned</h3>
+      <p data-en="One mail per case and per burst of unread replies, only to the people who asked for it and read that box. Writing counts as reading: nobody is summoned for their own reply."
+         data-fr="Un mail par cas et par série de réponses non lues, seulement vers les personnes qui l'ont demandé et lisent cette boîte. Écrire vaut lire : personne n'est convoqué pour sa propre réponse.">One mail per case and per burst of unread replies, only to the people who asked for it and read that box. Writing counts as reading: nobody is summoned for their own reply.</p>
+    </div>
+    <div class="point">
+      <h3 data-en="An agent says so" data-fr="Un agent le dit">An agent says so</h3>
+      <p data-en="When an API token answers in place of a human, its replies carry a permanent &laquo;AI agent&raquo; badge and a notice on its first reply. Drawn from the role in the database, never from the text."
+         data-fr="Quand un jeton d'API répond à la place d'un humain, ses réponses portent une pastille « agent IA » permanente et une mention à sa première réponse. Dessinées depuis le rôle en base, jamais depuis le texte.">When an API token answers in place of a human, its replies carry a permanent «&#160;AI agent&#160;» badge and a notice on its first reply. Drawn from the role in the database, never from the text.</p>
     </div>
   </div>
 
@@ -192,9 +202,9 @@
 <pre><code>docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest</code></pre>
 
   <div class="chiffres">
-    <div class="chiffre"><strong>2 794</strong><span data-en="lines of Python" data-fr="lignes de Python">lines of Python</span></div>
+    <div class="chiffre"><strong>2 985</strong><span data-en="lines of Python" data-fr="lignes de Python">lines of Python</span></div>
     <div class="chiffre"><strong>0</strong><span data-en="external packages" data-fr="paquet externe">external packages</span></div>
-    <div class="chiffre"><strong>530</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
+    <div class="chiffre"><strong>578</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
     <div class="chiffre"><strong>MIT</strong><span data-en="license" data-fr="licence">license</span></div>
   </div>
 

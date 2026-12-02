@@ -84,6 +84,7 @@ Alle werden beim Start gelesen. Nur `BOUEE_ROOT`, `BOUEE_HOST` und `SAV_GROUPS` 
 | `BOUEE_BOXES` | `sav\|Le S.A.V.\|sav,admins` | Postfächer: `id\|Bezeichnung\|Gruppen`, mit `;` getrennt |
 | `BOUEE_TOPICS` | französischer Satz | Startetiketten: `id\|Bezeichnung`, mit `;` getrennt |
 | `BOUEE_LANGUES` | `en` | angebotene Sprachen, kommagetrennt; die erste ist der Rückfall (`fr,de,it,en`) |
+| `BOUEE_ACCUSE_DELAI_S` | `5` | Sekunden, die dem Datum der Bestätigung hinzugefügt werden, damit die Person zuerst ihre eigene Nachricht sieht (0 = sofort, höchstens 300) |
 | `BOUEE_TITRE` | `Bouée` | Titel in den Seiten |
 | `BOUEE_DASHBOARD_URL` | leer | Dashboard, von dem man kommt (Zurück-Knopf von `/notifs`) |
 | `BOUEE_HOST_PUBLIC` | `BOUEE_HOST` | Basis der Links in Benachrichtigungen |
@@ -327,13 +328,24 @@ curl -s -X POST -H "Authorization: Bearer ***" -H "Content-Type: application/jso
 und der Agent kann abgeschaltet werden ohne Folgen — das macht die Anbindung identisch aus n8n, einem
 Bash-Cronjob oder einem lokalen Modell.
 
-`BOUEE_TOKEN` (Umgebungsvariable) wird aus Kompatibilität weiter akzeptiert: es bedeutet „alle
-Postfächer", kann nicht im Betrieb widerrufen werden und gibt keinen Zugang zur Token-Verwaltung.
+`BOUEE_TOKEN` (Umgebungsvariable) ist jetzt ein **Start-Token**: akzeptiert nur, solange kein
+benanntes Token existiert — so lässt sich eine neue Installation steuern, bevor jemand die
+Einstellungen geöffnet hat. Sobald dort ein Token erstellt ist, wird die Variable abgelehnt (`401`,
+ohne Neustart), und das Startprotokoll sagt es. Ein in den Einstellungen widerrufenes Token bleibt
+also widerrufen, auch wenn derselbe Wert in der Umgebung steht.
 
 ## 10. E-Mail-Benachrichtigungen
 
 Den Nutzer benachrichtigen, wenn das Support-Team antwortet. **Standardmäßig deaktiviert**, und der
 Simulationsmodus kommt obendrauf: nichts verlässt das NAS, bis jemand es ausdrücklich verlangt.
+
+**Wer was erhält, ist eine persönliche Wahl.** Der Schalter unten entscheidet, ob überhaupt Post das
+System verlässt; danach entscheidet jede Person in den Einstellungen, ob sie sie erreicht — eine leere
+Wahl folgt der Instanz. Das Support-Team hat dieselbe Einstellung und wird nur für die Postfächer
+gerufen, die es liest.
+
+Ein Teammitglied erhält eine Mail pro Fall und pro Schub ungelesener Antworten: nie eine pro Nachricht,
+und nie für einen Fall, den es gerade selbst beantwortet hat — Schreiben zählt als Lesen.
 
 | Einstellung (`/config`) | Werte |
 |---|---|

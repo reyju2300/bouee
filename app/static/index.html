@@ -9,20 +9,10 @@
   :root{--bg:#1c1c1e;--card:#2c2c2e;--line:#3a3a3c;--text:#f5f5f7;--muted:#a1a1a6;--blue:#0a84ff;--mine:#0a84ff22;--amber:#f59e0b}
   *{box-sizing:border-box}
   html,body{height:100%}
-  body{margin:0;background:var(--bg);color:var(--text);
-       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-       display:flex;flex-direction:column;overflow:hidden}
-  header{padding:.9rem 1.1rem;border-bottom:1px solid var(--line);display:flex;
-         align-items:center;gap:.6rem;flex:0 0 auto}
-  header h1{font-size:1rem;margin:0;font-weight:600}
-  header .logo{flex:0 0 auto;display:block}
-  /* The logo and the title lead back to the list: this is the only "home" of the
-     application, and it has to behave like a button, not like a decorative image. */
-  header .home{display:flex;align-items:center;gap:.6rem;background:transparent;border:0;
-               padding:.15rem .3rem;margin:-.15rem -.3rem;color:inherit;cursor:pointer;border-radius:.5rem}
-  header .home:hover{background:#ffffff10}
-  header .home:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-  header .who{margin-left:auto;color:var(--muted);font-size:.78rem}
+  /* La base du corps et le chrome de l'en-tête sont dans ui.js ; il ne reste ici
+     que ce qui est propre à la page. */
+  body{display:flex;flex-direction:column;overflow:hidden}
+  header{flex:0 0 auto}
   main{flex:1 1 auto;display:flex;min-height:0;overflow:hidden}
   /* ---------- conversation list column ---------- */
   #liste{width:19rem;border-right:1px solid var(--line);overflow:auto;flex:0 0 auto;display:flex;flex-direction:column}
@@ -89,7 +79,7 @@
   #bandeau .ann .actions{display:flex;gap:.4rem;flex:0 0 auto}
   #bandeau button{font-size:.75rem;padding:.3rem .6rem;border-radius:.5rem}
   #bandeau button.doux{background:transparent;border:1px solid #6b5220;color:#fcd34d;font-weight:500}
-  header a.lien{text-decoration:none;display:none;color:var(--muted);font-size:1.15rem;
+  header a.lien{text-decoration:none;color:var(--muted);font-size:1.15rem;
                 line-height:1;padding:.3rem .45rem;border-radius:.5rem}
   header a.lien:hover{color:var(--text);background:#ffffff10}
   header a.lien:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -120,6 +110,12 @@
              color:var(--text);font:inherit;font-size:.8rem}
   #recherche::placeholder{color:var(--muted)}
   #recherche:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+  /* Mention IA : pastille dans l'en-tête de la bulle, ligne sur la première
+     réponse d'un agent. Dessinées depuis `role`, donc non retirables. */
+  .badge-ia{display:inline-block;margin-left:.45rem;padding:.02rem .4rem;border-radius:999px;
+    border:1px solid #2f6fd0;color:#8ab4f8;font-size:.66rem;letter-spacing:.02em}
+  .note-ia{color:var(--muted);font-size:.76rem;line-height:1.35;margin:0 0 .45rem;
+    padding-left:.55rem;border-left:2px solid #2f6fd0}
   /* the bottom bar of the list: switches to the archives */
   #archivesBar{padding:.6rem .8rem 1rem;display:flex;justify-content:center}
   /* creating a topic */
@@ -196,7 +192,6 @@
   </section>
 </main>
 <script>
-const $ = (s) => document.querySelector(s);
 // The header is shared with /config and /messages: one rendering, one behaviour.
 entete({page: 'conv', titre: 'Bouée'});
 let moi = null, courant = null, dernierId = 0, forcerBas = false, filtre = null;
@@ -221,9 +216,6 @@ const heure = (ts) => new Date(ts * 1000).toLocaleString('fr-CH',
 // `texte` is the former name of the shared helper; it is used about fifty
 // times here, the alias avoids rewriting the page.
 const texte = el;
-// Translation of a string built by script or passed to an attribute.
-// `i18n.js` translates the DOM; it does not see our `alert()` nor `alt`.
-const T = (s, v) => (window.i18n && window.i18n.T) ? window.i18n.T(s, v) : s;
 
 function etiquette(id) {
   const e = texte('span', 'etq ' + id, (etiquettes[id] || id || '—'));
@@ -249,12 +241,20 @@ function bulle(m) {
     a.append(img);
     d.append(a);
   }
+  if (m.premier_agent) {
+    // En français : `i18n.js` retient ce nœud comme origine. Y écrire la valeur
+    // déjà traduite figerait la langue.
+    d.append(texte('div', 'note-ia', "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais."));
+  }
   if (m.body) d.append(texte('div', '', m.body));        // never innerHTML
   const meta = texte('div', 'meta');
   if (m.auto) {
     meta.append(texte('span', '', 'Accusé automatique · ' + heure(m.created_at)));
   } else {
-    meta.append(texte('span', '', m.author), texte('span', '', '· ' + heure(m.created_at)));
+    meta.append(texte('span', '', m.author));
+    // `role` vient du serveur : 'sav' pour un humain, 'agent' pour un jeton.
+    if (m.role === 'agent') meta.append(texte('span', 'badge-ia', 'agent IA'));
+    meta.append(texte('span', '', '· ' + heure(m.created_at)));
     if (m.topic) meta.append(etiquette(m.topic));
   }
   d.append(meta);
@@ -603,7 +603,7 @@ async function chargerAnnonces() {
           const suj = document.querySelector('#newSujet'), cor = document.querySelector('#newCorps');
           if (suj && cor) {
             suj.value = a.title.slice(0, 120);
-            cor.value = 'À propos de l\'annonce « ' + a.title + ' » :\n\n';
+            cor.value = T('À propos de l\'annonce « {titre} » :', {titre: a.title}) + '\n\n';
             cor.focus();
           }
         }, 50);
@@ -760,8 +760,6 @@ function dessinerFiltres(presentes) {
   }
   boites = Object.fromEntries((moi.boxes || []).map(b => [b.id, b.label]));
   etiquettes = Object.fromEntries((moi.topics || []).map(t => [t.id, t.label]));
-  if (moi.agent) { $('#config').style.display = 'inline-block';
-                   $('#messages').style.display = 'inline-block'; }
   await rafraichirListe();          // afficherFils draws the filter from the conversations
   document.body.classList.add('mobile-conv');
   // ?conv=<id> opens a conversation directly: this is what the
@@ -801,7 +799,9 @@ function dessinerFiltres(presentes) {
   setInterval(chargerAnnonces, 60000);   // an announcement published during the session appears
   setInterval(async () => { await charger(); await rafraichirListe(); }, 4000);
   // Arriving from /config or /messages with « + Nouveau sujet ».
-  if (new URLSearchParams(location.search).has('nouveau')) ecranCreation();
+  // A member of the support team opens no case: the blue button is the
+  // inbox for them, and a stale « ?nouveau=1 » link must not open one.
+  if (!moi.agent && new URLSearchParams(location.search).has('nouveau')) ecranCreation();
 })();
 
 

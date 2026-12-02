@@ -52,9 +52,13 @@ services:
       - SAV_GROUPS=${SAV_GROUPS:?}
       # Interface languages, comma-separated. The first is the fallback when a
       # user's preference is not available. `en` alone by default: a fresh
-      # install has nothing to configure, and the language picker disappears
-      # while only one language is configured.
+      # install has nothing to configure. The picker lives in the settings page
+      # of every user, so it is offered whatever the number of languages.
       - BOUEE_LANGUES=${BOUEE_LANGUES:-en}
+      # Delay before the acknowledgement of a new case, in seconds (0 =
+      # immediate). It is a rhythm of the service, not a preference: whether to
+      # receive one belongs to each person ("My preferences").
+      - BOUEE_ACCUSE_DELAI_S=${BOUEE_ACCUSE_DELAI_S:-5}
       # normal (default): business events and errors, not polling reads.
       # debug: everything, with requests. quiet: errors only.
       - BOUEE_LOG=${BOUEE_LOG:-normal}

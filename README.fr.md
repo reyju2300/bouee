@@ -38,7 +38,9 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
   et se chiffre avec `age` — clé publique sur le serveur, clé privée nulle part sur le serveur. Les
   photos jointes vivent hors de la base, dans `data/pieces/`, et ont leur propre archive chiffrée.
 - **Quatre langues**, interface et e-mails : français, allemand, italien, anglais. Chaque
-  personne choisit la sienne, et reçoit ses mails dans cette langue.
+  personne choisit la sienne dans Réglages, et reçoit ses mails dans cette langue.
+- **Chacun décide de ce qui lui parvient.** Sa langue, si les mails de l'équipe arrivent, et si
+  l'ouverture d'un cas lui envoie un accusé. Vide veut dire « comme l'instance décide ».
 - **Il se branche dans ce que tu as déjà** : vues embarquables pour un tableau de bord,
   exporteur Prometheus optionnel, API à jeton pour un agent.
 
@@ -46,12 +48,12 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 
 | | |
 |---|---|
-| Code de service | 2 794 lignes, un fichier, commenté |
+| Code de service | 2 985 lignes, un fichier, commenté |
 | Mémoire au repos | **26 Mo** |
-| Base vide | **92 Ko**, un fichier SQLite |
+| Base vide | **108 Ko**, un fichier SQLite |
 | Dépendances Python | **0** (12 imports, tous dans la bibliothèque standard) |
 | Langues | 4 (FR, DE, IT, EN) |
-| Assertions de test | **492** |
+| Assertions de test | **578** |
 
 ## Fonctionnalités
 
@@ -63,7 +65,8 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 - suivre ses conversations, y revenir, y répondre
 - retrouver un échange par recherche, archives comprises
 - lire les annonces de l'équipe
-- choisir sa langue ; elle est retenue et sert aussi pour ses mails
+- choisir sa langue dans Réglages ; elle est retenue et sert aussi pour ses mails
+- choisir si les mails de l'équipe lui parviennent, et si l'ouverture d'un cas lui envoie un accusé
 - un cas clos reste dans sa liste tant qu'il n'a pas lu le message de clôture — une clôture ne
   disparaît pas
 - un avertissement au-dessus du champ : ne jamais y écrire de mot de passe ni de clé en clair
@@ -74,8 +77,8 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 - clôture manuelle, ou automatique après N jours d'inactivité
 - archives paginées, recherche sur tout l'historique
 - diffuser une annonce, la retirer
-- notifications par mail : à chaque série de réponses non lues, jamais trois mails pour une
-  conversation — un mail est une convocation, pas un compte rendu
+- un mail par cas et par série de réponses non lues — jamais trois mails pour une conversation,
+  et seulement vers les personnes qui l'ont demandé et lisent cette boîte
 
 **Pour l'exploitation**
 - conteneur en système de fichiers **lecture seule**, uid non privilégié, aucun port publié
@@ -84,6 +87,9 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 - exporteur Prometheus optionnel, sept métriques utiles
 - API à jeton pour brancher un agent (n8n, script, modèle) : chaque jeton porte ses boîtes,
   ses étiquettes et son droit de clore — jamais plus
+- **un agent le dit.** Ses réponses portent une pastille « agent IA » permanente, et une mention à
+  sa première réponse le nomme. Les deux sont dessinées depuis le rôle en base, jamais depuis le
+  texte : l'agent ne peut pas les retirer
 - migration de schéma automatique au démarrage
 
 ## Ce qu'il ne fait pas
@@ -138,7 +144,7 @@ BOUEE_LANGUES=fr,de,it,en
 
 L'ordre compte : la première langue est celle de repli. Une installation neuve démarre en anglais
 seul, et le sélecteur reste invisible tant qu'il n'y a qu'une langue. Chaque personne choisit la
-sienne depuis l'en-tête ; elle est enregistrée côté serveur.
+sienne dans Réglages ; elle est enregistrée côté serveur.
 
 Les textes personnalisables (accusé, clôture, mails) existent **par langue**, dans `/config` :
 laisser un champ vide utilise le texte intégré, déjà traduit. La page de paramètres est traduite elle aussi : libellés, aides et compteurs.
@@ -157,6 +163,7 @@ Le plus simple est de partir de l'existant : **`Exporter`** produit exactement l
 
 - **[INSTALL.fr.md](INSTALL.fr.md)** — installation, variables, reverse proxy, sauvegarde, supervision,
   mise à jour.
+- **[CHANGELOG.md](CHANGELOG.md)** — ce qui a changé, version par version.
 - `app/app.py` — tout le service, un seul fichier, commenté.
 
 ## Licence

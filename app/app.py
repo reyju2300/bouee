@@ -434,18 +434,23 @@ def _seed_boxes(conn):
         )
 
 
+# Delay before the acknowledgement appears, in seconds. It is a rhythm of the
+# service, not a preference of the reader: an environment variable rather than a
+# constant, so that a test or an operator can set it without touching the
+# database (0 = immediate). 300 s is the ceiling that `post_config` enforced.
+try:
+    ACCUSE_DELAI = max(0, min(300, int(os.environ.get("BOUEE_ACCUSE_DELAI_S") or 5)))
+except ValueError:
+    ACCUSE_DELAI = 5
+
 # ---------- settings editable by the support team ---------------------------
 # Default values; the `settings` table overrides them. A setting is re-read on
 # every use (no cache): a change in the configuration page
 # takes effect on the next message, without a restart.
 REGLAGES = {
-    "accuse_actif": ("1", "Envoyer un accusé de réception à l'ouverture d'un cas"),
-
-    "accuse_delai_s": (
-        "5",
-        "Délai avant l'apparition de l'accusé (secondes) — un accusé instantané se lit "
-        "comme un écho, pas comme un message reçu",
-    ),
+    # The acknowledgement is no longer an instance setting: each person chooses it
+    # in "My preferences" (see `pref_user`). Only its delay stays a deployment
+    # constant, `ACCUSE_DELAI`, because it is a rhythm of the service.
     "cloture_auto_jours": ("0", "Clôture automatique après N jours d'inactivité (0 = jamais)"),
 
     # Mail notifications. Disabled by default: nothing leaves the NAS until
@@ -506,16 +511,46 @@ def texte_reglage(cfg, cle, langue):
 
 
 def langue_de_user(conn, user):
-    """Recorded language of a user, without HTTP request therefore without cookie.
-    Used when writing to someone else: the answer mail, the automatic closure
-    of a case belonging to a third party."""
-    try:
-        r = conn.execute("SELECT langue FROM preferences WHERE user=?", (user,)).fetchone()
-        if r and r["langue"] in LANGUES:
-            return r["langue"]
-    except Exception:
-        pass
-    return LANGUE_REPLI
+    # Langue du destinataire quand on lui écrit depuis la requête de quelqu'un d'autre.
+    return pref_user(conn, user)["langue"] or LANGUE_REPLI
+
+
+def pref_user(conn, user):
+    # Vide = pas de choix, on suit l'instance. Seul lecteur de `preferences`.
+    out = {"langue": "", "mail": "", "accuse": "", "email": "", "boxes": "", "agent": ""}
+    r = conn.execute("SELECT langue, mail, accuse, email, boxes, agent FROM preferences"
+                     " WHERE user=?", (user,)).fetchone()
+    if r:
+        for cle in out:
+            out[cle] = (r[cle] or "").strip()
+    if out["langue"] not in LANGUES:
+        out["langue"] = ""
+    for cle in ("mail", "accuse"):
+        if out[cle] not in ("oui", "non"):
+            out[cle] = ""
+    return out
+
+
+def _contact(conn, ident, boites):
+    # Adresse et boîtes d'une personne : un mail part sans requête, il n'y aura
+    # plus de proxy à interroger. Écrit seulement si ça change.
+    
+    if ident.get("bot"):
+        return
+    email = (ident.get("email") or "").strip()
+    boxes = ",".join(sorted(boites))
+    agent = "1" if ident.get("agent") else "0"
+    actuel = conn.execute("SELECT email, boxes, agent FROM preferences WHERE user=?",
+                          (ident["user"],)).fetchone()
+    if (actuel and (actuel["email"] or "") == email
+            and (actuel["boxes"] or "") == boxes and (actuel["agent"] or "") == agent):
+        return
+    conn.execute(
+        "INSERT INTO preferences(user, langue, mail, accuse, email, boxes, agent, updated_at)"
+        " VALUES(?,?,?,?,?,?,?,?)"
+        " ON CONFLICT(user) DO UPDATE SET email=excluded.email, boxes=excluded.boxes,"
+        " agent=excluded.agent",
+        (ident["user"], "", "", "", email, boxes, agent, int(time.time())))
 
 
 def _gabarit(modele, sujet, lien):
@@ -589,6 +624,35 @@ def _oublier_notification(message_id):
         log("erreur", f"[mail] trace non effacée pour {message_id} : {type(e).__name__}")
 
 
+def _sujet_mail(texte):
+    # Un saut de ligne faisait lever ValueError, et la ligne déjà écrite tuait
+    # ensuite tous les mails de la conversation.
+    return re.sub(r"[\r\n]+", " ", f"[{TITRE}] {texte}")[:120]
+
+
+def _tracer(conn, conv_id, message_id, dest, sujet, cfg):
+    # La ligne fait l'anti-doublon : elle s'écrit avant l'envoi.
+    simulation = cfg.get("mail_simulation") == "1"
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO notifications"
+        "(conv_id, message_id, destinataire, sujet, mode, sent_at)"
+        " VALUES(?,?,?,?,?,?)",
+        (conv_id, message_id, dest, sujet,
+         "simulation" if simulation else "reel", int(time.time())))
+    return bool(cur.rowcount), simulation
+
+
+def _expedier(dest, sujet, corps, simulation, message_id, marque="[mail simulé]"):
+    # Un échec efface la trace : l'événement suivant réessaiera.
+    if simulation:
+        log("normal", f"{marque} → {dest} · {sujet}")
+        return
+    ok, motif = envoyer_mail(dest, sujet, corps)
+    if not ok:
+        log("erreur", f"[mail] échec vers {dest} : {motif}")
+        _oublier_notification(message_id)
+
+
 def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
     """Notifies the user by mail, according to the settings.
 
@@ -607,6 +671,11 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
             conv = conn.execute("SELECT * FROM conversations WHERE id=?",
                                 (conv_id,)).fetchone()
             if not conv:
+                return
+            # Le refus personnel l'emporte, clôture comprise ; l'instance reste
+            # souveraine dans l'autre sens (mail_actif a déjà tranché plus haut).
+            if pref_user(conn, conv["owner"])["mail"] == "non":
+                log("normal", f"[mail] {conv['owner']!r} ne souhaite pas de mail — rien envoyé")
                 return
             if cfg.get("mail_quand") == "premiere_cloture" and evenement != "cloture":
                 # `premiere_cloture` = the first answer, then the closure.
@@ -629,9 +698,14 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
                 # previous answer, no summons went out, and the user must
                 # be warned now. A failed send erases its line, so
                 # a failed attempt will be retried on the next answer.
+                # Only the rows addressed to the owner count: the team now has
+                # rows of its own in this table, and they would silence the user
+                # for a message nobody has read yet (measured 2026-12-02).
                 deja = conn.execute(
-                    "SELECT 1 FROM notifications WHERE conv_id=? AND message_id>? LIMIT 1",
-                    (conv_id, conv["user_read_upto"] or 0)).fetchone()
+                    "SELECT 1 FROM notifications WHERE conv_id=? AND message_id>?"
+                    " AND destinataire=?",
+                    (conv_id, conv["user_read_upto"] or 0,
+                     (conv["email"] or "").strip())).fetchone()
                 if deja:
                     return
             dest = (conv["email"] or "").strip()
@@ -646,30 +720,14 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
             # A closure is not an answer: the label must say so, otherwise
             # the user looks for a message that does not exist.
             action = tr("Clôture de" if evenement == "cloture" else "Réponse à", langue)
-            # A line break in the subject made the mail library raise ValueError;
-            # the notification row being already written, UNIQUE then killed every mail of
-            # the conversation. Neutralised at write time,
-            # and the exception was also what made a forged log line possible.
-            sujet = re.sub(r"[\r\n]+", " ", f"[{TITRE}] {action} « {sujet_conv} »")[:120]
-            simulation = cfg.get("mail_simulation") == "1"
-            cur = conn.execute(
-                "INSERT OR IGNORE INTO notifications"
-                "(conv_id, message_id, destinataire, sujet, mode, sent_at)"
-                " VALUES(?,?,?,?,?,?)",
-                (conv_id, message_id, dest, sujet,
-                 "simulation" if simulation else "reel", int(time.time())))
-            if not cur.rowcount:
+            sujet = _sujet_mail(f"{action} « {sujet_conv} »")
+            insere, simulation = _tracer(conn, conv_id, message_id, dest, sujet, cfg)
+            if not insere:
                 return          # already notified for this message
 
         corps = corps_mail(cfg, sujet_conv, texte, evenement,
                           _lien_conversation(conv_id), langue)
-        if simulation:
-            log("normal", f"[mail simulé] → {dest} · {sujet}")
-            return
-        ok, motif = envoyer_mail(dest, sujet, corps)
-        if not ok:
-            log("erreur", f"[mail] échec vers {dest} : {motif}")
-            _oublier_notification(message_id)
+        _expedier(dest, sujet, corps, simulation, message_id)
     except Exception as e:      # a notification never breaks an answer
         log("erreur", f"[mail] erreur inattendue : {type(e).__name__}: {e}")
         _oublier_notification(message_id)
@@ -688,6 +746,66 @@ def notifier_mail_async(*args, **kwargs):
     """
     threading.Thread(target=notifier_mail, args=args, kwargs=kwargs,
                      daemon=True, name="mail").start()
+
+
+def corps_mail_sav(sujet_conv, lien, langue=LANGUE_REPLI):
+    # Court à dessein : une convocation, pas le fil. Plusieurs destinataires en
+    # un seul mail, donc la langue de repli.
+    corps = (f"{tr('Bonjour,', langue)}\n\n"
+             f"{tr('Un nouveau message attend une réponse dans « {sujet} ».',
+                  langue, sujet=sujet_conv)}\n\n")
+    if lien:
+        corps += tr("Lire la conversation : {lien}", langue, lien=lien) + "\n"
+    return corps
+
+
+def notifier_sav(conv_id, message_id):
+    """Prévient l'équipe qu'un cas attend : un mail par cas, pas par message."""
+    try:
+        with tx() as conn:
+            cfg = reglages(conn)
+            if cfg.get("mail_actif") != "1":
+                return          # the instance is the master switch, for both sides
+            conv = conn.execute("SELECT * FROM conversations WHERE id=?",
+                                (conv_id,)).fetchone()
+            if not conv or conv["status"] != "open":
+                return
+            lu = conv["agent_read_upto"] or 0
+            if message_id <= lu:
+                return          # someone opened the case after this message
+            # One summons per case. The owner's own notifications are excluded:
+            # they target the same conversation but not the team.
+            deja = conn.execute(
+                "SELECT 1 FROM notifications WHERE conv_id=? AND message_id>?"
+                " AND destinataire<>?", (conv_id, lu, conv["email"] or "")).fetchone()
+            if deja:
+                return
+            dests = []
+            # `agent=1` is not decoration: a plain user also reads every box, so
+            # their `boxes` would match and they would receive the team's mail.
+            for r in conn.execute("SELECT email, boxes FROM preferences"
+                                  " WHERE mail='oui' AND email<>'' AND agent='1'").fetchall():
+                if conv["box"] in _liste(r["boxes"]) and r["email"] not in dests:
+                    dests.append(r["email"])
+            if not dests:
+                return
+            listes = ", ".join(dests)
+            sujet = _sujet_mail(f"Nouveau message — « {conv['subject'] or 'sans sujet'} »")
+            insere, simulation = _tracer(conn, conv_id, message_id, listes, sujet, cfg)
+            if not insere:
+                return
+        corps = corps_mail_sav(conv["subject"] or "", _lien_conversation(conv_id))
+        _expedier(listes, sujet, corps, simulation, message_id, marque="[mail simulé S.A.V.]")
+    except Exception as e:      # a notification never breaks a message
+        log("erreur", f"[mail] erreur inattendue côté S.A.V. : {type(e).__name__}: {e}")
+        _oublier_notification(message_id)
+
+
+def notifier_sav_async(conv_id, message_id):
+    """Same reasoning as `notifier_mail_async`: never hold the answer for a
+    SMTP server, and never lose the database write if it fails."""
+    threading.Thread(target=notifier_sav, args=(conv_id, message_id),
+                     daemon=True, name="mail-sav").start()
 
 
 def reglages(conn):
@@ -970,9 +1088,19 @@ def _migrer_v8(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_pieces_msg ON pieces(msg_id)")
 
 
+def _migrer_v9(conn):
+    """v9 : préférences personnelles (mail, accusé) et contexte d'envoi."""
+    # Une migration rejoue à chaque démarrage : un ADD COLUMN nu lève
+    # « duplicate column name » au deuxième lancement (test_v25, 2026-12-02).
+    colonnes = {r["name"] for r in conn.execute("PRAGMA table_info(preferences)")}
+    for nom in ("mail", "accuse", "email", "boxes", "agent"):
+        if nom not in colonnes:
+            conn.execute(f"ALTER TABLE preferences ADD COLUMN {nom} TEXT NOT NULL DEFAULT ''")
+
+
 def init_db():
     """Runs the migrations in the historical order, one function per version,
-    then stamps the database at v8.
+    then stamps the database at v9.
 
     That order is the order the statements have always run in: the migrations
     replay on an existing database, so it is not to be sorted by version number.
@@ -994,6 +1122,7 @@ def init_db():
         _migrer_v2_reprise(conn, reprise)
         _migrer_v7(conn)
         _migrer_v8(conn)
+        _migrer_v9(conn)
         # One-off catch-up, without any schema change: the cases already closed
         # when this rule appeared must not all reappear in the users' current
         # list. Their unread marker is pushed to the last message, once; a flag
@@ -1008,7 +1137,7 @@ def init_db():
             conn.execute(
                 "INSERT OR REPLACE INTO settings(key, value, updated_at)"
                 " VALUES('clos_rattrapage','1',?)", (int(time.time()),))
-        conn.execute("PRAGMA user_version=8")
+        conn.execute("PRAGMA user_version=9")
 
 
 # ---------- helpers ---------------------------------------------------------
@@ -1032,6 +1161,12 @@ def _csv(valeur):
 
 
 EXT_PIECE = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+
+def _champ(data, cle, defaut="", maxi=0):
+    # Un champ texte du corps : nettoyé, tronqué, avec son défaut.
+    valeur = str((data or {}).get(cle) or defaut).strip()
+    return valeur[:maxi] if maxi else valeur
 
 
 def type_image(brut):
@@ -1084,6 +1219,13 @@ def purger_pieces_orphelines(jours=1):
     if rows:
         log("normal", f"{len(rows)} photo(s) jamais envoyée(s) supprimée(s)")
     return len(rows)
+
+
+def _jetons():
+    # BOUEE_TOKEN n'est qu'un amorçage : il ne vaut que tant qu'aucun jeton nommé
+    # n'existe, sinon une révocation ne coupe rien (mesuré le 2026-12-02).
+    with tx() as conn:
+        return conn.execute("SELECT 1 FROM agent_tokens LIMIT 1").fetchone() is not None
 
 
 def jeton_agent(jeton):
@@ -1157,6 +1299,9 @@ class Handler(BaseHTTPRequestHandler):
             # Compatibility: the old single token of the environment variable.
             # It means "all the boxes" and cannot manage other tokens.
             if BOT_TOKEN and secrets.compare_digest(jeton, BOT_TOKEN):
+                if _jetons():
+                    log("normal", "[jeton] jeton historique refusé : des jetons d'agent existent")
+                    return None
                 name = (self.headers.get("X-Bouee-Actor") or "agent").strip()[:64]
                 return {"user": name, "name": name, "email": "", "agent": True,
                         "bot": True, "groups": set(AGENT_GROUPS),
@@ -1267,6 +1412,27 @@ class Handler(BaseHTTPRequestHandler):
         if not ident.get("bot") and conv["owner"] == ident["user"]:
             return True
         return ident["agent"] and conv["box"] in self._boites_lues(ident)
+
+    def _ouverture(self, ident, data):
+        # Validation commune aux deux routes qui ouvrent un cas ; le refus est
+        # écrit par l'appelant (une garde qui renvoie _json laisserait passer).
+        box = _champ(data, "box", DEFAULT_BOX)
+        if box not in BOX_BY_ID:
+            return None, (400, {"error": "boîte inconnue"})
+        if ident.get("bot") and box not in self._boites_lues(ident):
+            return None, (403, {"error": "boîte hors de votre périmètre"})
+        topic = _champ(data, "topic", DEFAULT_TOPIC)
+        if topic not in ids_topics_db():
+            return None, (400, {"error": "étiquette inconnue"})
+        sujet = _champ(data, "subject", maxi=MAX_SUJET)
+        corps = _champ(data, "body")
+        if not corps:
+            return None, (400, {"error": "message vide"})
+        if len(corps) > MAX_MSG:
+            return None, (413, {"error": "message trop long"})
+        if not sujet:
+            sujet = corps.splitlines()[0][:MAX_SUJET]
+        return {"box": box, "topic": topic, "sujet": sujet, "corps": corps}, None
 
     def _conv(self, conn, conv_id):
         return conn.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
@@ -1474,6 +1640,10 @@ class Handler(BaseHTTPRequestHandler):
     def get_me(self, ident):
         with tx() as conn:
             etiquettes = lire_topics(conn)
+            boites = self._boites_lues(ident)
+            _contact(conn, ident, boites)
+            pref = pref_user(conn, ident["user"])
+            mail_instance = reglages(conn).get("mail_actif") == "1"
         return self._json(200, {
             "user": ident["user"], "name": ident["name"], "agent": ident["agent"],
             "boxes": [{"id": b["id"], "label": b["label"]} for b in BOXES],
@@ -1484,7 +1654,14 @@ class Handler(BaseHTTPRequestHandler):
             # browser header, which only serves for the first contact.
             "langue": self.langue(ident),
             "langues": list(LANGUES),
-            "lu": sorted(self._boites_lues(ident)),
+            # Personal preferences, and whether the instance allows mails at all:
+            # the settings page must be able to explain an inactive box without
+            # opening `/api/config`, which stays reserved to the support team.
+            "mail": pref["mail"], "accuse": pref["accuse"],
+            "mail_instance": mail_instance,
+            # Adresse déclarée par le fournisseur d'identité (montrée à son porteur).
+            "email": pref["email"],
+            "lu": sorted(boites),
         })
 
     def export_topics(self, ident):
@@ -1521,10 +1698,9 @@ class Handler(BaseHTTPRequestHandler):
         if ident and not ident.get("bot"):
             try:
                 with tx() as conn:
-                    r = conn.execute("SELECT langue FROM preferences WHERE user=?",
-                                     (ident["user"],)).fetchone()
-                if r and r["langue"] in LANGUES:
-                    return r["langue"]
+                    preferee = pref_user(conn, ident["user"])["langue"]
+                if preferee:
+                    return preferee
             except Exception as e:
                 log("erreur", f"lecture de la préférence de langue : {e}")
         for morceau in (self.headers.get("Accept-Language") or "").split(","):
@@ -1537,23 +1713,46 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        langue = langue_demandee(data.get("langue"))
-        if not langue:
-            return self._json(400, {"error": "langue non proposée",
-                                    "langues": list(LANGUES)})
         # Only machine tokens are refused. A human of the support team is marked
-        # `agent` too: distinguish them on `bot`, otherwise the staff could
-        # not choose their language.
+        # `agent` too: distinguish them on `bot`, otherwise the staff could not
+        # choose their language nor their mails.
         if ident.get("bot"):
             return self._json(403, {"error": "réservé aux utilisateurs"})
+        inconnues = set(data) - {"langue", "mail", "accuse"}
+        if inconnues:
+            return self._json(400, {"error": "préférence inconnue",
+                                    "cles": sorted(inconnues)})
+        choix = {}
+        if "langue" in data:
+            langue = langue_demandee(data.get("langue"))
+            if not langue:
+                return self._json(400, {"error": "langue non proposée",
+                                        "langues": list(LANGUES)})
+            choix["langue"] = langue
+        for cle in ("mail", "accuse"):
+            if cle in data:
+                valeur = str(data.get(cle) or "").strip().lower()
+                if valeur not in ("", "oui", "non"):
+                    return self._json(400, {"error": "valeur attendue : oui, non, ou vide"})
+                choix[cle] = valeur
+        if not choix:
+            return self._json(400, {"error": "aucune préférence à enregistrer"})
+        # Lecture-fusion-écriture : envoyer `mail` seul ne doit pas effacer la langue.
         with tx() as conn:
+            # La ligne est créée (ou complétée) ici, par le même chemin que /api/me.
+            _contact(conn, ident, self._boites_lues(ident))
+            actuel = pref_user(conn, ident["user"])
+            actuel.update(choix)
             conn.execute(
-                "INSERT INTO preferences(user, langue, updated_at) VALUES(?,?,?)"
+                "INSERT INTO preferences(user, langue, mail, accuse, updated_at)"
+                " VALUES(?,?,?,?,?)"
                 " ON CONFLICT(user) DO UPDATE SET langue=excluded.langue,"
+                " mail=excluded.mail, accuse=excluded.accuse,"
                 " updated_at=excluded.updated_at",
-                (ident["user"], langue, int(time.time())))
-        log("normal", f"langue de {ident['user']} : {langue}")
-        return self._json(200, {"ok": True, "langue": langue})
+                (ident["user"], actuel["langue"], actuel["mail"], actuel["accuse"],
+                 int(time.time())))
+        log("normal", f"préférences de {ident['user']} : {choix}")
+        return self._json(200, {"ok": True, **actuel})
 
     def serve_static(self, nom):
         chemin = os.path.join(os.path.dirname(STATIC_INDEX) or ".", nom)
@@ -1839,6 +2038,10 @@ class Handler(BaseHTTPRequestHandler):
                 "  FROM messages m LEFT JOIN pieces p ON p.msg_id = m.id"
                 " WHERE m.conv_id=? AND m.created_at<=? AND m.id>? ORDER BY m.id",
                 (conv_id, int(time.time()), apres)).fetchall()
+            # Première réponse d'un agent : l'interface y pose la mention IA.
+            premier_agent = conn.execute(
+                "SELECT MIN(id) FROM messages WHERE conv_id=? AND role='agent'",
+                (conv_id,)).fetchone()[0]
             top = msgs[-1]["id"] if msgs else 0
             col = "agent_read_upto" if ident["agent"] else "user_read_upto"
             conn.execute(f"UPDATE conversations SET {col}=? WHERE id=? AND {col}<?",
@@ -1848,6 +2051,7 @@ class Handler(BaseHTTPRequestHandler):
         for m in msgs:
             d = dict(m)
             d["auto"] = bool(d["auto"])
+            d["premier_agent"] = bool(premier_agent) and m["id"] == premier_agent
             # `mine` is computed here: comparing names on the browser side breaks as
             # soon as a user changes their display name (measured: `Julien` vs
             # `Julien Rey` and no bubble on the right any more).
@@ -1899,8 +2103,7 @@ class Handler(BaseHTTPRequestHandler):
                 WHERE m.role='user' AND c.status='open'
                 """).fetchone()[0],
         }
-        types = {"accuse_actif": "bool", "mail_actif": "bool",
-                 "mail_simulation": "bool", "accuse_delai_s": "nombre",
+        types = {"mail_actif": "bool", "mail_simulation": "bool",
                  "cloture_auto_jours": "nombre"}
         # Labels are set here since v5: the screen needs the
         # list, and to know how many cases and messages use each of them
@@ -1939,16 +2142,6 @@ class Handler(BaseHTTPRequestHandler):
         if data is None:
             return self._json(400, {"error": "format invalide"})
         valide = {}
-        if "accuse_actif" in data:
-            valide["accuse_actif"] = "1" if booleen(data["accuse_actif"]) else "0"
-        if "accuse_delai_s" in data:
-            try:
-                d = int(data["accuse_delai_s"])
-            except (TypeError, ValueError):
-                return self._json(400, {"error": "délai d'accusé invalide"})
-            if not 0 <= d <= 300:
-                return self._json(400, {"error": "délai d'accusé attendu entre 0 et 300 secondes"})
-            valide["accuse_delai_s"] = str(d)
         if "cloture_auto_jours" in data:
             try:
                 j = int(data["cloture_auto_jours"])
@@ -2107,7 +2300,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        titre = str(data.get("title") or "").strip()[:MAX_SUJET]
+        titre = _champ(data, "title", maxi=MAX_SUJET)
         corps = str(data.get("body") or "").strip()
         if not titre or not corps:
             return self._json(400, {"error": "titre et texte sont nécessaires"})
@@ -2166,25 +2359,14 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        owner = str(data.get("owner") or "").strip()
+        owner = _champ(data, "owner")
         if not _OWNER.match(owner):
             return self._json(400, {"error": "destinataire invalide"})
-        box = str(data.get("box") or DEFAULT_BOX).strip()
-        if box not in BOX_BY_ID:
-            return self._json(400, {"error": "boîte inconnue"})
-        if ident.get("bot") and box not in self._boites_lues(ident):
-            return self._json(403, {"error": "boîte hors de votre périmètre"})
-        topic = str(data.get("topic") or DEFAULT_TOPIC).strip()
-        if topic not in ids_topics_db():
-            return self._json(400, {"error": "étiquette inconnue"})
-        sujet = str(data.get("subject") or "").strip()[:MAX_SUJET]
-        corps = str(data.get("body") or "").strip()
-        if not corps:
-            return self._json(400, {"error": "message vide"})
-        if len(corps) > MAX_MSG:
-            return self._json(413, {"error": "message trop long"})
-        if not sujet:
-            sujet = corps.splitlines()[0][:MAX_SUJET]
+        champs, refus = self._ouverture(ident, data)
+        if refus:
+            return self._json(*refus)
+        box, topic, sujet, corps = (champs["box"], champs["topic"],
+                                    champs["sujet"], champs["corps"])
 
         now = int(time.time())
         with tx() as conn:
@@ -2202,6 +2384,9 @@ class Handler(BaseHTTPRequestHandler):
                 "INSERT INTO messages(conv_id, author, role, auto, topic, body, created_at)"
                 " VALUES(?,?,?,?,?,?,?)",
                 (cid, ident["name"] or ident["user"], "sav", 0, topic, corps, now))
+            # The case now waits for the user: nothing is unread on our side.
+            conn.execute("UPDATE conversations SET agent_read_upto=? WHERE id=?",
+                         (cur_msg.lastrowid, cid))
         notifier_mail_async(cid, cur_msg.lastrowid, "sav", False, corps)
         log("normal", f"sujet ouvert par {ident['user']} pour {owner} : {sujet!r}")
         return self._json(201, {"ok": True, "id": cid, "msg_id": cur_msg.lastrowid})
@@ -2275,7 +2460,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        label = str(data.get("label") or "").strip()[:60]
+        label = _champ(data, "label", maxi=60)
         if len(label) < 2:
             return self._json(400, {"error": "libellé trop court"})
         with tx() as conn:
@@ -2293,7 +2478,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        label = str(data.get("label") or "").strip()[:60]
+        label = _champ(data, "label", maxi=60)
         if len(label) < 2:
             return self._json(400, {"error": "libellé trop court"})
         with tx() as conn:
@@ -2328,22 +2513,11 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        box = str(data.get("box") or DEFAULT_BOX).strip()
-        if box not in BOX_BY_ID:
-            return self._json(400, {"error": "boîte inconnue"})
-        if ident.get("bot") and box not in self._boites_lues(ident):
-            return self._json(403, {"error": "boîte hors de votre périmètre"})
-        topic = str(data.get("topic") or DEFAULT_TOPIC).strip()
-        if topic not in ids_topics_db():
-            return self._json(400, {"error": "étiquette inconnue"})
-        sujet = str(data.get("subject") or "").strip()[:MAX_SUJET]
-        body = str(data.get("body") or "").strip()
-        if not body:
-            return self._json(400, {"error": "message vide"})
-        if len(body) > MAX_MSG:
-            return self._json(413, {"error": "message trop long"})
-        if not sujet:
-            sujet = body.splitlines()[0][:MAX_SUJET]
+        champs, refus = self._ouverture(ident, data)
+        if refus:
+            return self._json(*refus)
+        box, topic, sujet, body = (champs["box"], champs["topic"],
+                                   champs["sujet"], champs["corps"])
 
         role = "agent" if ident["bot"] else ("sav" if ident["agent"] else "user")
         now = int(time.time())
@@ -2374,7 +2548,7 @@ class Handler(BaseHTTPRequestHandler):
                 # only for a user message. It carries `auto=1` so
                 # that the `sans réponse` counters do not take it for an
                 # answer from the support team.
-                if role == "user" and booleen(cfg.get("accuse_actif", "1")):
+                if role == "user" and pref_user(conn, ident["user"])["accuse"] != "non":
                     # The acknowledgement is read by the person who has just written: it is their
                     # language, not the one of the administrator.
                     texte_accuse = texte_reglage(cfg, "accuse_texte",
@@ -2384,10 +2558,7 @@ class Handler(BaseHTTPRequestHandler):
                         # verification covers it), but dated a few seconds
                         # later: reads filter on created_at, so that
                         # the user sees their message, then the acknowledgement arrives.
-                        try:
-                            delai = max(0, min(300, int(cfg.get("accuse_delai_s") or 0)))
-                        except (TypeError, ValueError):
-                            delai = 5
+                        delai = ACCUSE_DELAI
                         conn.execute(
                             "INSERT INTO messages(conv_id, author, role, auto, topic, body,"
                             " created_at) VALUES(?,?,?,?,?,?,?)",
@@ -2399,6 +2570,9 @@ class Handler(BaseHTTPRequestHandler):
             log("normal", f"ouverture de cas refusée : {type(e).__name__}: {e}")
             return self._json(503, {"error": "Service momentanément indisponible, "
                                              "réessayez dans un instant."})
+        # Hors requête comme côté utilisateur ; seule une demande d'utilisateur ouvre un cas.
+        if role == "user":
+            notifier_sav_async(conv_id, msg_id)
         return self._json(201, {"ok": True, "id": conv_id, "msg_id": msg_id,
                                 "accuse": accuse})
 
@@ -2512,7 +2686,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        ref = str(data.get("piece") or "").strip()
+        ref = _champ(data, "piece")
         if not re.fullmatch(r"[0-9a-f]{32}", ref):
             return self._json(400, {"error": "photo inconnue"})
         with tx() as conn:
@@ -2551,17 +2725,17 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        body = str(data.get("body") or "").strip()
+        body = _champ(data, "body")
         # A photo alone is a message: the text becomes optional, and the bubble
         # then shows the image without an empty line.
-        ref = str(data.get("piece") or "").strip()
+        ref = _champ(data, "piece")
         if ref and not re.fullmatch(r"[0-9a-f]{32}", ref):
             return self._json(400, {"error": "photo inconnue"})
         if not body and not ref:
             return self._json(400, {"error": "message vide"})
         if len(body) > MAX_MSG:
             return self._json(413, {"error": "message trop long"})
-        topic = str(data.get("topic") or "").strip()
+        topic = _champ(data, "topic")
         if topic and topic not in ids_topics_db():
             return self._json(400, {"error": "étiquette inconnue"})
 
@@ -2611,12 +2785,22 @@ class Handler(BaseHTTPRequestHandler):
             )
             conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, conv_id))
             new_id = cur.lastrowid
+            if role != "user":
+                # Writing in a thread means having read it: the team's mark moves
+                # with its own answer. Without this the case stayed "unread" for
+                # the whole team, and the mail summons `notifier_sav` bases on
+                # this mark was never sent again (measured 2026-12-02).
+                conn.execute("UPDATE conversations SET agent_read_upto=?"
+                             " WHERE id=? AND agent_read_upto<?",
+                             (new_id, conv_id, new_id))
             if ref:
                 conn.execute("UPDATE pieces SET msg_id=? WHERE ref=? AND msg_id IS NULL",
                              (new_id, ref))
         # "Photo" is the same word in the four languages of the instance: the
         # mail describes a message that carries no text.
         notifier_mail_async(conv_id, new_id, role, False, body or "Photo")
+        if role == "user":
+            notifier_sav_async(conv_id, new_id)
         return self._json(200, {"ok": True, "id": new_id, "role": role})
 
     # ---------- agent tokens -----------------------------------------------
@@ -2639,7 +2823,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        nom = str(data.get("name") or "").strip()[:40]
+        nom = _champ(data, "name", maxi=40)
         if not re.match(r"^[A-Za-z0-9._-]{1,40}$", nom):
             return self._json(400, {"error": "nom invalide (lettres, chiffres, . _ -)"})
         boxes = _liste(data.get("boxes"))
@@ -2788,6 +2972,13 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     log("normal", f"en-têtes d'identité crus depuis {PROXYS_DE_CONFIANCE!r}"
                   f" — {len(ips_proxy())} adresse(s) résolue(s)")
+    if BOT_TOKEN:
+        if _jetons():
+            log("erreur", "BOUEE_TOKEN IGNORÉ : des jetons d'agent existent en base."
+                          " Retirez la variable ou révoquez les jetons — un seul régime à la fois.")
+        else:
+            log("normal", "BOUEE_TOKEN accepté comme jeton d'amorçage : créez un jeton nommé"
+                          " dans /config → Agents, il prendra le relais.")
     if PORT_AGENT and PORT_AGENT != port:
         threading.Thread(target=servir, args=(PORT_AGENT, HandlerAgent), daemon=True).start()
         log("normal", f"écoute agents sur :{PORT_AGENT} — jeton obligatoire, en-têtes ignorés")

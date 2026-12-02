@@ -85,6 +85,7 @@ Tutte vengono lette all'avvio. Solo `BOUEE_ROOT`, `BOUEE_HOST` e `SAV_GROUPS` so
 | `BOUEE_BOXES` | `sav\|Le S.A.V.\|sav,admins` | caselle: `id\|etichetta\|gruppi`, separate da `;` |
 | `BOUEE_TOPICS` | insieme francese | etichette iniziali: `id\|etichetta`, separate da `;` |
 | `BOUEE_LANGUES` | `en` | lingue offerte, separate da virgole; la prima è il ripiego (`fr,de,it,en`) |
+| `BOUEE_ACCUSE_DELAI_S` | `5` | secondi aggiunti alla data della conferma, così la persona vede prima il proprio messaggio (0 = immediato, 300 al massimo) |
 | `BOUEE_TITRE` | `Bouée` | titolo mostrato nelle pagine |
 | `BOUEE_DASHBOARD_URL` | vuoto | dashboard da cui si arriva (pulsante indietro di `/notifs`) |
 | `BOUEE_HOST_PUBLIC` | `BOUEE_HOST` | base dei link inviati nelle notifiche |
@@ -326,13 +327,23 @@ curl -s -X POST -H "Authorization: Bearer ***" -H "Content-Type: application/jso
 e l'agente può essere spento senza conseguenze — è ciò che rende il collegamento identico da n8n, da un
 cron bash o da un modello locale.
 
-`BOUEE_TOKEN` (variabile d'ambiente) resta accettato per compatibilità: vale «tutte le caselle», non
-può essere revocato a caldo e non dà accesso alla gestione dei token.
+`BOUEE_TOKEN` (variabile d'ambiente) è ora un **token di avviamento**: accettato solo finché non
+esiste alcun token con un nome, il che permette di pilotare un'installazione nuova prima che qualcuno
+abbia aperto Impostazioni. Appena lì si crea un token, la variabile viene rifiutata — `401`, senza
+riavvio — e il registro di avvio lo dice. Un token revocato in Impostazioni resta quindi revocato,
+anche se lo stesso valore è nell'ambiente.
 
 ## 10. Notifiche per e-mail
 
 Avvisare l'utente quando il team di supporto risponde. **Disattivato per impostazione predefinita**, e
 la modalità simulazione è in più: nulla esce dal NAS finché qualcuno non lo chiede esplicitamente.
+
+**Chi riceve cosa è una scelta personale.** L'interruttore qui sotto decide se la posta lascia
+l'istanza; poi ognuno decide in Impostazioni se gli arriva — una scelta vuota segue l'istanza. Il team
+di supporto ha la stessa impostazione, ed è convocato solo per le caselle che legge.
+
+Un membro del team riceve una mail per caso e per gruppo di risposte non lette: mai una per messaggio,
+e mai per un caso a cui ha appena risposto — scrivere vale leggere.
 
 | Impostazione (`/config`) | Valori |
 |---|---|
