@@ -511,16 +511,14 @@ def texte_reglage(cfg, cle, langue):
 
 
 def langue_de_user(conn, user):
-    """Recorded language of a user, without HTTP request therefore without cookie.
-    Used when writing to someone else: the answer mail, the automatic closure
-    of a case belonging to a third party."""
-    try:
-        r = conn.execute("SELECT langue FROM preferences WHERE user=?", (user,)).fetchone()
-        if r and r["langue"] in LANGUES:
-            return r["langue"]
-    except Exception:
-        pass
-    return LANGUE_REPLI
+    """Language of a person when writing to them from someone else's request:
+    the answer mail, the automatic closure of a case belonging to a third party.
+
+    A thin reading of `pref_user`: one place knows how a preference is stored and
+    what an empty value means. Two independent readers of the same table had
+    drifted apart once already.
+    """
+    return pref_user(conn, user)["langue"] or LANGUE_REPLI
 
 
 def pref_user(conn, user):
@@ -646,6 +644,47 @@ def _oublier_notification(message_id):
         log("erreur", f"[mail] trace non effacée pour {message_id} : {type(e).__name__}")
 
 
+def _sujet_mail(texte):
+    """Subject line of a notification, on one line, bounded.
+
+    A line break made the mail library raise ValueError; the notification row
+    being already written, UNIQUE then killed every mail of the conversation, and
+    the exception also allowed a forged log line. Neutralised at write time.
+    """
+    return re.sub(r"[\r\n]+", " ", f"[{TITRE}] {texte}")[:120]
+
+
+def _tracer(conn, conv_id, message_id, dest, sujet, cfg):
+    """Writes the notification row BEFORE sending: it carries the anti-duplicate.
+
+    Returns (inserted, simulation). `inserted` is False when a row already exists
+    for this message — the caller then stops, that is the whole rule.
+    """
+    simulation = cfg.get("mail_simulation") == "1"
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO notifications"
+        "(conv_id, message_id, destinataire, sujet, mode, sent_at)"
+        " VALUES(?,?,?,?,?,?)",
+        (conv_id, message_id, dest, sujet,
+         "simulation" if simulation else "reel", int(time.time())))
+    return bool(cur.rowcount), simulation
+
+
+def _expedier(dest, sujet, corps, simulation, message_id, marque="[mail simulé]"):
+    """Sends the mail, or says it in the journal.
+
+    A failure erases the trace: the next event retries instead of believing a
+    mail went out. Both audiences share this, not their rules.
+    """
+    if simulation:
+        log("normal", f"{marque} → {dest} · {sujet}")
+        return
+    ok, motif = envoyer_mail(dest, sujet, corps)
+    if not ok:
+        log("erreur", f"[mail] échec vers {dest} : {motif}")
+        _oublier_notification(message_id)
+
+
 def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
     """Notifies the user by mail, according to the settings.
 
@@ -715,30 +754,14 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
             # A closure is not an answer: the label must say so, otherwise
             # the user looks for a message that does not exist.
             action = tr("Clôture de" if evenement == "cloture" else "Réponse à", langue)
-            # A line break in the subject made the mail library raise ValueError;
-            # the notification row being already written, UNIQUE then killed every mail of
-            # the conversation. Neutralised at write time,
-            # and the exception was also what made a forged log line possible.
-            sujet = re.sub(r"[\r\n]+", " ", f"[{TITRE}] {action} « {sujet_conv} »")[:120]
-            simulation = cfg.get("mail_simulation") == "1"
-            cur = conn.execute(
-                "INSERT OR IGNORE INTO notifications"
-                "(conv_id, message_id, destinataire, sujet, mode, sent_at)"
-                " VALUES(?,?,?,?,?,?)",
-                (conv_id, message_id, dest, sujet,
-                 "simulation" if simulation else "reel", int(time.time())))
-            if not cur.rowcount:
+            sujet = _sujet_mail(f"{action} « {sujet_conv} »")
+            insere, simulation = _tracer(conn, conv_id, message_id, dest, sujet, cfg)
+            if not insere:
                 return          # already notified for this message
 
         corps = corps_mail(cfg, sujet_conv, texte, evenement,
                           _lien_conversation(conv_id), langue)
-        if simulation:
-            log("normal", f"[mail simulé] → {dest} · {sujet}")
-            return
-        ok, motif = envoyer_mail(dest, sujet, corps)
-        if not ok:
-            log("erreur", f"[mail] échec vers {dest} : {motif}")
-            _oublier_notification(message_id)
+        _expedier(dest, sujet, corps, simulation, message_id)
     except Exception as e:      # a notification never breaks an answer
         log("erreur", f"[mail] erreur inattendue : {type(e).__name__}: {e}")
         _oublier_notification(message_id)
@@ -816,25 +839,12 @@ def notifier_sav(conv_id, message_id):
             if not dests:
                 return
             listes = ", ".join(dests)
-            sujet = re.sub(r"[\r\n]+", " ",
-                           f"[{TITRE}] Nouveau message — « {conv['subject'] or 'sans sujet'} »")[:120]
-            simulation = cfg.get("mail_simulation") == "1"
-            cur = conn.execute(
-                "INSERT OR IGNORE INTO notifications"
-                "(conv_id, message_id, destinataire, sujet, mode, sent_at)"
-                " VALUES(?,?,?,?,?,?)",
-                (conv_id, message_id, listes, sujet,
-                 "simulation" if simulation else "reel", int(time.time())))
-            if not cur.rowcount:
+            sujet = _sujet_mail(f"Nouveau message — « {conv['subject'] or 'sans sujet'} »")
+            insere, simulation = _tracer(conn, conv_id, message_id, listes, sujet, cfg)
+            if not insere:
                 return
         corps = corps_mail_sav(conv["subject"] or "", _lien_conversation(conv_id))
-        if simulation:
-            log("normal", f"[mail simulé S.A.V.] → {listes} · {sujet}")
-            return
-        ok, motif = envoyer_mail(listes, sujet, corps)
-        if not ok:
-            log("erreur", f"[mail] échec vers le S.A.V. ({listes}) : {motif}")
-            _oublier_notification(message_id)
+        _expedier(listes, sujet, corps, simulation, message_id, marque="[mail simulé S.A.V.]")
     except Exception as e:      # a notification never breaks a message
         log("erreur", f"[mail] erreur inattendue côté S.A.V. : {type(e).__name__}: {e}")
         _oublier_notification(message_id)
@@ -1213,6 +1223,17 @@ def _csv(valeur):
 EXT_PIECE = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
 
+def _champ(data, cle, defaut="", maxi=0):
+    """One text field of a JSON body: stripped, truncated, defaulted.
+
+    Nine places wrote `str(data.get("x") or "").strip()[:MAX]` by hand. One
+    definition means one behaviour — and a default is only a default: a falsy
+    value falls back exactly as before.
+    """
+    valeur = str((data or {}).get(cle) or defaut).strip()
+    return valeur[:maxi] if maxi else valeur
+
+
 def type_image(brut):
     """Real type of an image, read from its magic bytes.
 
@@ -1467,6 +1488,32 @@ class Handler(BaseHTTPRequestHandler):
         if not ident.get("bot") and conv["owner"] == ident["user"]:
             return True
         return ident["agent"] and conv["box"] in self._boites_lues(ident)
+
+    def _ouverture(self, ident, data):
+        """Shared validation of a case opening: box, label, subject, body.
+
+        Returns `(valeurs, None)` or `(None, (code, payload))`. The refusal is
+        written by the caller, in one place — the router's rule since the audit of
+        2026-11-27: `_json` writes the response and returns None, so a guard
+        returning it would let the handler run anyway.
+        """
+        box = _champ(data, "box", DEFAULT_BOX)
+        if box not in BOX_BY_ID:
+            return None, (400, {"error": "boîte inconnue"})
+        if ident.get("bot") and box not in self._boites_lues(ident):
+            return None, (403, {"error": "boîte hors de votre périmètre"})
+        topic = _champ(data, "topic", DEFAULT_TOPIC)
+        if topic not in ids_topics_db():
+            return None, (400, {"error": "étiquette inconnue"})
+        sujet = _champ(data, "subject", maxi=MAX_SUJET)
+        corps = _champ(data, "body")
+        if not corps:
+            return None, (400, {"error": "message vide"})
+        if len(corps) > MAX_MSG:
+            return None, (413, {"error": "message trop long"})
+        if not sujet:
+            sujet = corps.splitlines()[0][:MAX_SUJET]
+        return {"box": box, "topic": topic, "sujet": sujet, "corps": corps}, None
 
     def _conv(self, conn, conv_id):
         return conn.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
@@ -1734,10 +1781,9 @@ class Handler(BaseHTTPRequestHandler):
         if ident and not ident.get("bot"):
             try:
                 with tx() as conn:
-                    r = conn.execute("SELECT langue FROM preferences WHERE user=?",
-                                     (ident["user"],)).fetchone()
-                if r and r["langue"] in LANGUES:
-                    return r["langue"]
+                    preferee = pref_user(conn, ident["user"])["langue"]
+                if preferee:
+                    return preferee
             except Exception as e:
                 log("erreur", f"lecture de la préférence de langue : {e}")
         for morceau in (self.headers.get("Accept-Language") or "").split(","):
@@ -2336,7 +2382,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        titre = str(data.get("title") or "").strip()[:MAX_SUJET]
+        titre = _champ(data, "title", maxi=MAX_SUJET)
         corps = str(data.get("body") or "").strip()
         if not titre or not corps:
             return self._json(400, {"error": "titre et texte sont nécessaires"})
@@ -2395,25 +2441,14 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        owner = str(data.get("owner") or "").strip()
+        owner = _champ(data, "owner")
         if not _OWNER.match(owner):
             return self._json(400, {"error": "destinataire invalide"})
-        box = str(data.get("box") or DEFAULT_BOX).strip()
-        if box not in BOX_BY_ID:
-            return self._json(400, {"error": "boîte inconnue"})
-        if ident.get("bot") and box not in self._boites_lues(ident):
-            return self._json(403, {"error": "boîte hors de votre périmètre"})
-        topic = str(data.get("topic") or DEFAULT_TOPIC).strip()
-        if topic not in ids_topics_db():
-            return self._json(400, {"error": "étiquette inconnue"})
-        sujet = str(data.get("subject") or "").strip()[:MAX_SUJET]
-        corps = str(data.get("body") or "").strip()
-        if not corps:
-            return self._json(400, {"error": "message vide"})
-        if len(corps) > MAX_MSG:
-            return self._json(413, {"error": "message trop long"})
-        if not sujet:
-            sujet = corps.splitlines()[0][:MAX_SUJET]
+        champs, refus = self._ouverture(ident, data)
+        if refus:
+            return self._json(*refus)
+        box, topic, sujet, corps = (champs["box"], champs["topic"],
+                                    champs["sujet"], champs["corps"])
 
         now = int(time.time())
         with tx() as conn:
@@ -2507,7 +2542,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        label = str(data.get("label") or "").strip()[:60]
+        label = _champ(data, "label", maxi=60)
         if len(label) < 2:
             return self._json(400, {"error": "libellé trop court"})
         with tx() as conn:
@@ -2525,7 +2560,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        label = str(data.get("label") or "").strip()[:60]
+        label = _champ(data, "label", maxi=60)
         if len(label) < 2:
             return self._json(400, {"error": "libellé trop court"})
         with tx() as conn:
@@ -2560,22 +2595,11 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        box = str(data.get("box") or DEFAULT_BOX).strip()
-        if box not in BOX_BY_ID:
-            return self._json(400, {"error": "boîte inconnue"})
-        if ident.get("bot") and box not in self._boites_lues(ident):
-            return self._json(403, {"error": "boîte hors de votre périmètre"})
-        topic = str(data.get("topic") or DEFAULT_TOPIC).strip()
-        if topic not in ids_topics_db():
-            return self._json(400, {"error": "étiquette inconnue"})
-        sujet = str(data.get("subject") or "").strip()[:MAX_SUJET]
-        body = str(data.get("body") or "").strip()
-        if not body:
-            return self._json(400, {"error": "message vide"})
-        if len(body) > MAX_MSG:
-            return self._json(413, {"error": "message trop long"})
-        if not sujet:
-            sujet = body.splitlines()[0][:MAX_SUJET]
+        champs, refus = self._ouverture(ident, data)
+        if refus:
+            return self._json(*refus)
+        box, topic, sujet, body = (champs["box"], champs["topic"],
+                                   champs["sujet"], champs["corps"])
 
         role = "agent" if ident["bot"] else ("sav" if ident["agent"] else "user")
         now = int(time.time())
@@ -2746,7 +2770,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        ref = str(data.get("piece") or "").strip()
+        ref = _champ(data, "piece")
         if not re.fullmatch(r"[0-9a-f]{32}", ref):
             return self._json(400, {"error": "photo inconnue"})
         with tx() as conn:
@@ -2785,17 +2809,17 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        body = str(data.get("body") or "").strip()
+        body = _champ(data, "body")
         # A photo alone is a message: the text becomes optional, and the bubble
         # then shows the image without an empty line.
-        ref = str(data.get("piece") or "").strip()
+        ref = _champ(data, "piece")
         if ref and not re.fullmatch(r"[0-9a-f]{32}", ref):
             return self._json(400, {"error": "photo inconnue"})
         if not body and not ref:
             return self._json(400, {"error": "message vide"})
         if len(body) > MAX_MSG:
             return self._json(413, {"error": "message trop long"})
-        topic = str(data.get("topic") or "").strip()
+        topic = _champ(data, "topic")
         if topic and topic not in ids_topics_db():
             return self._json(400, {"error": "étiquette inconnue"})
 
@@ -2883,7 +2907,7 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        nom = str(data.get("name") or "").strip()[:40]
+        nom = _champ(data, "name", maxi=40)
         if not re.match(r"^[A-Za-z0-9._-]{1,40}$", nom):
             return self._json(400, {"error": "nom invalide (lettres, chiffres, . _ -)"})
         boxes = _liste(data.get("boxes"))

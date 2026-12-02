@@ -118,11 +118,6 @@
 <script>
 // Same header as the conversation list: language, messages, settings, name.
 entete({page: 'config', titre: 'Bouée', pageTitre: 'Réglages'});
-const $ = (s) => document.querySelector(s);
-// Same definition as in index.html: the template is translated, then its
-// variables are substituted. Needed where no text node exists (confirm, alert)
-// or where a number has to sit inside the sentence.
-const T = (s, v) => (window.i18n && window.i18n.T) ? window.i18n.T(s, v) : s;
 
 
 async function recharger() {

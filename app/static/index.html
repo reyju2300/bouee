@@ -203,7 +203,6 @@
   </section>
 </main>
 <script>
-const $ = (s) => document.querySelector(s);
 // The header is shared with /config and /messages: one rendering, one behaviour.
 entete({page: 'conv', titre: 'Bouée'});
 let moi = null, courant = null, dernierId = 0, forcerBas = false, filtre = null;
@@ -228,9 +227,6 @@ const heure = (ts) => new Date(ts * 1000).toLocaleString('fr-CH',
 // `texte` is the former name of the shared helper; it is used about fifty
 // times here, the alias avoids rewriting the page.
 const texte = el;
-// Translation of a string built by script or passed to an attribute.
-// `i18n.js` translates the DOM; it does not see our `alert()` nor `alt`.
-const T = (s, v) => (window.i18n && window.i18n.T) ? window.i18n.T(s, v) : s;
 
 function etiquette(id) {
   const e = texte('span', 'etq ' + id, (etiquettes[id] || id || '—'));
