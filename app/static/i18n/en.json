@@ -298,5 +298,9 @@
  "Mon compte": "My account",
  "Le service": "The service",
  "Ces réglages valent pour toutes les personnes et toutes les conversations.": "These settings apply to everyone and to every conversation.",
- "Ces réglages ne prennent effet qu'après « Enregistrer »": "These settings take effect only after « Save »"
+ "Ces réglages ne prennent effet qu'après « Enregistrer »": "These settings take effect only after « Save »",
+ "Un nouveau message attend une réponse dans « {sujet} ».": "A new message is waiting for an answer in « {sujet} ».",
+ "Recevoir un mail quand un cas m'attend": "Receive a mail when a case is waiting for me",
+ "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.": "One mail per case, until someone on the team has read it.",
+ "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Your identity provider supplies no address: the choice has no effect."
 }

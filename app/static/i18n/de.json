@@ -298,5 +298,9 @@
  "Mon compte": "Mein Konto",
  "Le service": "Der Dienst",
  "Ces réglages valent pour toutes les personnes et toutes les conversations.": "Diese Einstellungen gelten für alle Personen und alle Unterhaltungen.",
- "Ces réglages ne prennent effet qu'après « Enregistrer »": "Diese Einstellungen gelten erst nach « Speichern »"
+ "Ces réglages ne prennent effet qu'après « Enregistrer »": "Diese Einstellungen gelten erst nach « Speichern »",
+ "Un nouveau message attend une réponse dans « {sujet} ».": "Eine neue Nachricht wartet in « {sujet} » auf eine Antwort.",
+ "Recevoir un mail quand un cas m'attend": "E-Mail erhalten, wenn ein Fall auf mich wartet",
+ "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.": "Eine einzige E-Mail pro Fall, solange niemand im Team ihn gelesen hat.",
+ "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Ihr Identitätsanbieter liefert keine Adresse: die Auswahl bleibt wirkungslos."
 }

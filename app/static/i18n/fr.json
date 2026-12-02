@@ -298,5 +298,9 @@
  "Mon compte": "Mon compte",
  "Le service": "Le service",
  "Ces réglages valent pour toutes les personnes et toutes les conversations.": "Ces réglages valent pour toutes les personnes et toutes les conversations.",
- "Ces réglages ne prennent effet qu'après « Enregistrer »": "Ces réglages ne prennent effet qu'après « Enregistrer »"
+ "Ces réglages ne prennent effet qu'après « Enregistrer »": "Ces réglages ne prennent effet qu'après « Enregistrer »",
+ "Un nouveau message attend une réponse dans « {sujet} ».": "Un nouveau message attend une réponse dans « {sujet} ».",
+ "Recevoir un mail quand un cas m'attend": "Recevoir un mail quand un cas m'attend",
+ "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.": "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.",
+ "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet."
 }

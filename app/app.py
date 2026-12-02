@@ -532,9 +532,10 @@ def pref_user(conn, user):
     from before v9 has no such columns: the read then returns the defaults
     instead of breaking the request.
     """
-    out = {"langue": "", "mail": "", "accuse": ""}
+    out = {"langue": "", "mail": "", "accuse": "", "email": "", "boxes": "", "agent": ""}
     try:
-        r = conn.execute("SELECT langue, mail, accuse FROM preferences WHERE user=?",
+        r = conn.execute("SELECT langue, mail, accuse, email, boxes, agent FROM preferences"
+                         " WHERE user=?",
                          (user,)).fetchone()
         if r:
             for cle in out:
@@ -547,6 +548,31 @@ def pref_user(conn, user):
         if out[cle] not in ("oui", "non"):
             out[cle] = ""
     return out
+
+
+def _memoriser_contact(conn, ident, boites):
+    """Keeps the address and the boxes of a person, as Authelia declares them.
+
+    Written only when something changes: `/api/me` is called once per page load,
+    so an unconditional write would be a write per visit for nothing. A machine
+    token has no address and no boxes of its own: it is skipped.
+    """
+    if ident.get("bot"):
+        return
+    email = (ident.get("email") or "").strip()
+    boxes = ",".join(sorted(boites))
+    agent = "1" if ident.get("agent") else "0"
+    actuel = conn.execute("SELECT email, boxes, agent FROM preferences WHERE user=?",
+                          (ident["user"],)).fetchone()
+    if (actuel and (actuel["email"] or "") == email
+            and (actuel["boxes"] or "") == boxes and (actuel["agent"] or "") == agent):
+        return
+    conn.execute(
+        "INSERT INTO preferences(user, langue, mail, accuse, email, boxes, agent, updated_at)"
+        " VALUES(?,?,?,?,?,?,?,?)"
+        " ON CONFLICT(user) DO UPDATE SET email=excluded.email, boxes=excluded.boxes,"
+        " agent=excluded.agent",
+        (ident["user"], "", "", "", email, boxes, agent, int(time.time())))
 
 
 def _gabarit(modele, sujet, lien):
@@ -667,9 +693,14 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
                 # previous answer, no summons went out, and the user must
                 # be warned now. A failed send erases its line, so
                 # a failed attempt will be retried on the next answer.
+                # Only the rows addressed to the owner count: the team now has
+                # rows of its own in this table, and they would silence the user
+                # for a message nobody has read yet (measured 2026-12-02).
                 deja = conn.execute(
-                    "SELECT 1 FROM notifications WHERE conv_id=? AND message_id>? LIMIT 1",
-                    (conv_id, conv["user_read_upto"] or 0)).fetchone()
+                    "SELECT 1 FROM notifications WHERE conv_id=? AND message_id>?"
+                    " AND destinataire=?",
+                    (conv_id, conv["user_read_upto"] or 0,
+                     (conv["email"] or "").strip())).fetchone()
                 if deja:
                     return
             dest = (conv["email"] or "").strip()
@@ -726,6 +757,94 @@ def notifier_mail_async(*args, **kwargs):
     """
     threading.Thread(target=notifier_mail, args=args, kwargs=kwargs,
                      daemon=True, name="mail").start()
+
+
+def corps_mail_sav(sujet_conv, lien, langue=LANGUE_REPLI):
+    """Body of the mail that warns the team.
+
+    Short on purpose: it is a summons to open a case, not a copy of the thread.
+    One mail goes to several people at once, so the text is written in the
+    fallback language of the instance — a per-person text would need one mail
+    per member, and `notifications.message_id` is unique.
+    """
+    corps = (f"{tr('Bonjour,', langue)}\n\n"
+             f"{tr('Un nouveau message attend une réponse dans « {sujet} ».',
+                  langue, sujet=sujet_conv)}\n\n")
+    if lien:
+        corps += tr("Lire la conversation : {lien}", langue, lien=lien) + "\n"
+    return corps
+
+
+def notifier_sav(conv_id, message_id):
+    """Warns the support team by mail that a case is waiting.
+
+    One mail per case and per series: as long as nobody has read the case, a new
+    message from the user sends no other one. The read mark is shared
+    (`agent_read_upto`) — the first one who opens the thread speaks for all.
+
+    Recipients: the members who asked for it (`mail='oui'`) and whose boxes cover
+    the case. The box carries the group, the person carries the choice. Their
+    address is the one Authelia declared at their last visit.
+    """
+    try:
+        with tx() as conn:
+            cfg = reglages(conn)
+            if cfg.get("mail_actif") != "1":
+                return          # the instance is the master switch, for both sides
+            conv = conn.execute("SELECT * FROM conversations WHERE id=?",
+                                (conv_id,)).fetchone()
+            if not conv or conv["status"] != "open":
+                return
+            lu = conv["agent_read_upto"] or 0
+            if message_id <= lu:
+                return          # someone opened the case after this message
+            # One summons per case. The owner's own notifications are excluded:
+            # they target the same conversation but not the team.
+            deja = conn.execute(
+                "SELECT 1 FROM notifications WHERE conv_id=? AND message_id>?"
+                " AND destinataire<>?", (conv_id, lu, conv["email"] or "")).fetchone()
+            if deja:
+                return
+            dests = []
+            # `agent=1` is not decoration: a plain user also reads every box, so
+            # their `boxes` would match and they would receive the team's mail.
+            for r in conn.execute("SELECT email, boxes FROM preferences"
+                                  " WHERE mail='oui' AND email<>'' AND agent='1'").fetchall():
+                boites = {b.strip() for b in (r["boxes"] or "").split(",") if b.strip()}
+                if conv["box"] in boites and r["email"] not in dests:
+                    dests.append(r["email"])
+            if not dests:
+                return
+            listes = ", ".join(dests)
+            sujet = re.sub(r"[\r\n]+", " ",
+                           f"[{TITRE}] Nouveau message — « {conv['subject'] or 'sans sujet'} »")[:120]
+            simulation = cfg.get("mail_simulation") == "1"
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO notifications"
+                "(conv_id, message_id, destinataire, sujet, mode, sent_at)"
+                " VALUES(?,?,?,?,?,?)",
+                (conv_id, message_id, listes, sujet,
+                 "simulation" if simulation else "reel", int(time.time())))
+            if not cur.rowcount:
+                return
+        corps = corps_mail_sav(conv["subject"] or "", _lien_conversation(conv_id))
+        if simulation:
+            log("normal", f"[mail simulé S.A.V.] → {listes} · {sujet}")
+            return
+        ok, motif = envoyer_mail(listes, sujet, corps)
+        if not ok:
+            log("erreur", f"[mail] échec vers le S.A.V. ({listes}) : {motif}")
+            _oublier_notification(message_id)
+    except Exception as e:      # a notification never breaks a message
+        log("erreur", f"[mail] erreur inattendue côté S.A.V. : {type(e).__name__}: {e}")
+        _oublier_notification(message_id)
+
+
+def notifier_sav_async(conv_id, message_id):
+    """Same reasoning as `notifier_mail_async`: never hold the answer for a
+    SMTP server, and never lose the database write if it fails."""
+    threading.Thread(target=notifier_sav, args=(conv_id, message_id),
+                     daemon=True, name="mail-sav").start()
 
 
 def reglages(conn):
@@ -1015,12 +1134,16 @@ def _migrer_v9(conn):
     the acknowledgement is written. A row may carry an empty language — someone
     who only chose their mail — and `pref_user` reads it back as "no
     preference": the empty string is never a language on offer.
+
+    `email` and `boxes` are not preferences: they are what Authelia declares
+    about the person, kept here because a mail leaves without a request — at
+    sending time there is no proxy to ask who is who, nor which boxes they see.
     """
     # Every migration replays on each start: adding a column twice raises
     # `duplicate column name`, and the application then refuses to boot — the
     # suite caught it on the second launch (test_v25, 2026-12-02).
     colonnes = {r["name"] for r in conn.execute("PRAGMA table_info(preferences)")}
-    for nom in ("mail", "accuse"):
+    for nom in ("mail", "accuse", "email", "boxes", "agent"):
         if nom not in colonnes:
             conn.execute(f"ALTER TABLE preferences ADD COLUMN {nom} TEXT NOT NULL DEFAULT ''")
 
@@ -1530,6 +1653,8 @@ class Handler(BaseHTTPRequestHandler):
     def get_me(self, ident):
         with tx() as conn:
             etiquettes = lire_topics(conn)
+            boites = self._boites_lues(ident)
+            _memoriser_contact(conn, ident, boites)
             pref = pref_user(conn, ident["user"])
             mail_instance = reglages(conn).get("mail_actif") == "1"
         return self._json(200, {
@@ -1547,7 +1672,11 @@ class Handler(BaseHTTPRequestHandler):
             # opening `/api/config`, which stays reserved to the support team.
             "mail": pref["mail"], "accuse": pref["accuse"],
             "mail_instance": mail_instance,
-            "lu": sorted(self._boites_lues(ident)),
+            # The address the identity provider declared. Shown to its owner
+            # only: the settings page warns when there is none, because a mail
+            # without an address is a box that does nothing.
+            "email": pref["email"],
+            "lu": sorted(boites),
         })
 
     def export_topics(self, ident):
@@ -2273,6 +2402,9 @@ class Handler(BaseHTTPRequestHandler):
                 "INSERT INTO messages(conv_id, author, role, auto, topic, body, created_at)"
                 " VALUES(?,?,?,?,?,?,?)",
                 (cid, ident["name"] or ident["user"], "sav", 0, topic, corps, now))
+            # The case now waits for the user: nothing is unread on our side.
+            conn.execute("UPDATE conversations SET agent_read_upto=? WHERE id=?",
+                         (cur_msg.lastrowid, cid))
         notifier_mail_async(cid, cur_msg.lastrowid, "sav", False, corps)
         log("normal", f"sujet ouvert par {ident['user']} pour {owner} : {sujet!r}")
         return self._json(201, {"ok": True, "id": cid, "msg_id": cur_msg.lastrowid})
@@ -2467,6 +2599,11 @@ class Handler(BaseHTTPRequestHandler):
             log("normal", f"ouverture de cas refusée : {type(e).__name__}: {e}")
             return self._json(503, {"error": "Service momentanément indisponible, "
                                              "réessayez dans un instant."})
+        # The team is warned outside the request, like the user side: a slow
+        # SMTP must not hold the answer. Only a request from a user opens a
+        # case here — a member of the team opens none.
+        if role == "user":
+            notifier_sav_async(conv_id, msg_id)
         return self._json(201, {"ok": True, "id": conv_id, "msg_id": msg_id,
                                 "accuse": accuse})
 
@@ -2679,12 +2816,22 @@ class Handler(BaseHTTPRequestHandler):
             )
             conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, conv_id))
             new_id = cur.lastrowid
+            if role != "user":
+                # Writing in a thread means having read it: the team's mark moves
+                # with its own answer. Without this the case stayed "unread" for
+                # the whole team, and the mail summons `notifier_sav` bases on
+                # this mark was never sent again (measured 2026-12-02).
+                conn.execute("UPDATE conversations SET agent_read_upto=?"
+                             " WHERE id=? AND agent_read_upto<?",
+                             (new_id, conv_id, new_id))
             if ref:
                 conn.execute("UPDATE pieces SET msg_id=? WHERE ref=? AND msg_id IS NULL",
                              (new_id, ref))
         # "Photo" is the same word in the four languages of the instance: the
         # mail describes a message that carries no text.
         notifier_mail_async(conv_id, new_id, role, False, body or "Photo")
+        if role == "user":
+            notifier_sav_async(conv_id, new_id)
         return self._json(200, {"ok": True, "id": new_id, "role": role})
 
     # ---------- agent tokens -----------------------------------------------

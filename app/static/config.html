@@ -168,43 +168,67 @@ function dessinerPrefs() {
     sel.append(o);
   }
 
+  // The same box, two meanings: a user is warned that the support team
+  // answered; a member of the team is warned that a case is waiting for them.
+  const equipe = !!(moi && moi.agent);
+  const adresse = (moi && moi.email) || '';
+
   const bascM = document.createElement('div'); bascM.className = 'bascule';
   const caseM = document.createElement('input'); caseM.type = 'checkbox'; caseM.id = 'pref_mail';
   caseM.checked = !!moi && moi.mail === 'oui';
   const labM = document.createElement('label'); labM.htmlFor = 'pref_mail';
-  labM.style.margin = '0'; labM.textContent = 'Recevoir un mail quand le S.A.V. répond';
+  labM.style.margin = '0';
+  labM.textContent = equipe ? "Recevoir un mail quand un cas m'attend"
+                            : 'Recevoir un mail quand le S.A.V. répond';
   bascM.append(caseM, labM);
   // The box stays usable when the instance has mails off: the choice is kept
   // for the day the support team turns them on. A disabled box would read as a
   // bug rather than as a policy.
   const aideM = document.createElement('p'); aideM.className = 'aide';
-  aideM.textContent = (moi && moi.mail_instance)
-    ? "Un seul mail par série de réponses non lues, dans votre langue."
-    : "Les mails sont désactivés par le S.A.V. : votre choix s'appliquera le jour où ils seront activés.";
+  if (equipe && !adresse) {
+    aideM.textContent = "Aucune adresse n'est fournie par votre fournisseur "
+                      + "d'identité : la case restera sans effet.";
+    caseM.disabled = true;
+  } else if (moi && !moi.mail_instance) {
+    aideM.textContent = "Les mails sont désactivés par le S.A.V. : votre choix "
+                      + "s'appliquera le jour où ils seront activés.";
+  } else if (equipe) {
+    aideM.textContent = "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.";
+  } else {
+    aideM.textContent = "Un seul mail par série de réponses non lues, dans votre langue.";
+  }
 
-  const bascA = document.createElement('div'); bascA.className = 'bascule';
-  const caseA = document.createElement('input'); caseA.type = 'checkbox'; caseA.id = 'pref_accuse';
-  caseA.checked = !moi || moi.accuse !== 'non';
-  const labA = document.createElement('label'); labA.htmlFor = 'pref_accuse';
-  labA.style.margin = '0'; labA.textContent = "Accusé de réception à l'ouverture d'un cas";
-  bascA.append(caseA, labA);
+  // The acknowledgement is written when a case is opened. A member of the team
+  // opens none: the box would be a control that does nothing.
+  let bascA = null;
+  if (!equipe) {
+    bascA = document.createElement('div'); bascA.className = 'bascule';
+    const caseA = document.createElement('input'); caseA.type = 'checkbox'; caseA.id = 'pref_accuse';
+    caseA.checked = !moi || moi.accuse !== 'non';
+    const labA = document.createElement('label'); labA.htmlFor = 'pref_accuse';
+    labA.style.margin = '0'; labA.textContent = "Accusé de réception à l'ouverture d'un cas";
+    bascA.append(caseA, labA);
+  }
 
   const ligne = document.createElement('div'); ligne.className = 'ligne';
   const btn = document.createElement('button'); btn.textContent = 'Enregistrer';
   ligne.append(btn);
   const msg = document.createElement('div'); msg.className = 'message';
 
-  sec.append(t, aide, labL, sel, bascM, aideM, bascA, ligne, msg);
+  sec.append(t, aide, labL, sel, bascM, aideM);
+  if (bascA) sec.append(bascA);
+  sec.append(ligne, msg);
   zone.append(sec);
 
   btn.onclick = async () => {
     btn.disabled = true;
     try {
-      const r = await api('/api/preferences', {method: 'POST', body: JSON.stringify({
-        langue: sel.value,
-        mail: caseM.checked ? 'oui' : 'non',
-        accuse: caseA.checked ? 'oui' : 'non',
-      })});
+      const corps = {langue: sel.value, mail: caseM.checked ? 'oui' : 'non'};
+      // The acknowledgement box exists for a user only; absent, the preference
+      // is left as it was rather than reset to a value nobody asked for.
+      const caseA = document.getElementById('pref_accuse');
+      if (caseA) corps.accuse = caseA.checked ? 'oui' : 'non';
+      const r = await api('/api/preferences', {method: 'POST', body: JSON.stringify(corps)});
       moi = Object.assign(moi || {}, r);
       msg.textContent = 'Préférences enregistrées.'; msg.className = 'message ok';
       // The interface follows at once: `i18n.js` repaints and poses the cookie
