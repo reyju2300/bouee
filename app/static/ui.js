@@ -126,7 +126,6 @@ const LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" width="24" height="24"
 
 // The two header icons are SVG, not emoji: a headless browser has no emoji font
 // and drew them as empty squares — the same reason the paperclip became an SVG.
-const ICONE_ENV = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>';
 
 const CSS_ENTETE = `
 /* The header owns its geometry: pages carry their own button{...} rules (the
@@ -214,11 +213,16 @@ function entete(o) {
     st.textContent = CSS_ENTETE;
     document.head.append(st);
   }
+  // Two blue buttons, one shown: « + Nouveau sujet » for a user, the support
+  // inbox for the team. A member of the team never opens a case on itself —
+  // `/messages` lets them write to anyone, announcements included. Both labels
+  // are static in the markup: `i18n.js` translates a text node, whereas a label
+  // written by script would be memorised as the original and never retranslated.
+  // Both start hidden: the identity decides, and it arrives a few milliseconds
+  // later. An empty value would fall back on the page CSS.
   h.innerHTML = '<button id="home" class="home">' + LOGO_SVG + '<h1></h1></button>'
-    + '<button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem">+ Nouveau sujet</button>'
-    // The support inbox is none of a user's business — the page refuses them.
-    // Hidden until the identity says otherwise.
-    + '<a id="messages" class="lien" href="/messages" style="display:none" title="Messages du S.A.V." aria-label="Messages">' + ICONE_ENV + '</a>'
+    + '<button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem;display:none">+ Nouveau sujet</button>'
+    + '<button id="messages" class="primary" style="padding:.35rem .7rem;font-size:.8rem;display:none">Messages du S.A.V.</button>'
     + '<a id="config" class="lien" href="/config" title="Réglages" aria-label="Réglages">⚙</a>'
     // Mobile back button: kept in the shared header because the list binds it,
     // and left hidden on the other pages — the logo already goes home.
@@ -235,16 +239,16 @@ function entete(o) {
   // clears the mobile view); elsewhere the logo goes back to the list, plainly.
   if (o.page !== 'conv') h.querySelector('#home').onclick = () => { location.href = '/'; };
 
-  // The page you are on is marked, and the buttons that would lead nowhere are
-  // neutralised: an active ✉ on /messages is a link to itself.
+  // The page you are on is marked: a control leading to itself has no use.
   const ici = h.querySelector('#' + (o.page === 'config' ? 'config' : 'messages'));
-  if (o.page && o.page !== 'conv') {
-    ici.setAttribute('aria-current', 'page');
-    ici.addEventListener('click', (e) => e.preventDefault());
-  }
+  if (o.page && o.page !== 'conv') ici.setAttribute('aria-current', 'page');
 
   const nouveau = h.querySelector('#nouveau');
   if (o.page !== 'conv') nouveau.addEventListener('click', () => { location.href = '/?nouveau=1'; });
+  // The inbox navigates, except from itself (the page would only reload).
+  h.querySelector('#messages').addEventListener('click', () => {
+    if (o.page !== 'messages') location.href = '/messages';
+  });
 
   // The name and the language list both come from the same call; one fetch for
   // the three pages instead of a copy on each.
@@ -255,10 +259,12 @@ function entete(o) {
       h.querySelector('#qui').textContent =
         (me.name || me.user) + (me.agent ? ' · S.A.V.' : '');
     }
-    // The support inbox appears only for the support team: a user clicking it
-    // would land on a refusal. The value is explicit — an empty one falls back
-    // on the page CSS, and `index.html` used to hide both links there. One
-    // writer only: this one.
-    if (me.agent) h.querySelector('#messages').style.display = 'inline-flex';
+    // The only writer: a user gets « + Nouveau sujet », the team gets the
+    // support inbox — never both, never none.
+    if (me.agent) {
+      h.querySelector('#messages').style.display = '';
+    } else {
+      h.querySelector('#nouveau').style.display = '';
+    }
   }).catch(() => {});
 }

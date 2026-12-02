@@ -799,7 +799,9 @@ function dessinerFiltres(presentes) {
   setInterval(chargerAnnonces, 60000);   // an announcement published during the session appears
   setInterval(async () => { await charger(); await rafraichirListe(); }, 4000);
   // Arriving from /config or /messages with « + Nouveau sujet ».
-  if (new URLSearchParams(location.search).has('nouveau')) ecranCreation();
+  // A member of the support team opens no case: the blue button is the
+  // inbox for them, and a stale « ?nouveau=1 » link must not open one.
+  if (!moi.agent && new URLSearchParams(location.search).has('nouveau')) ecranCreation();
 })();
 
 
