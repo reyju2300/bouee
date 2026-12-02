@@ -1718,6 +1718,10 @@ class Handler(BaseHTTPRequestHandler):
         # choose their language nor their mails.
         if ident.get("bot"):
             return self._json(403, {"error": "réservé aux utilisateurs"})
+        inconnues = set(data) - {"langue", "mail", "accuse"}
+        if inconnues:
+            return self._json(400, {"error": "préférence inconnue",
+                                    "cles": sorted(inconnues)})
         choix = {}
         if "langue" in data:
             langue = langue_demandee(data.get("langue"))

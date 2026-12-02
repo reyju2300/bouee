@@ -286,5 +286,6 @@
  "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Il Suo fornitore di identità non fornisce un indirizzo: la scelta resta senza effetto.",
  "agent IA": "agente IA",
  "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "Lei sta dialogando con un assistente automatico (agente IA). Una persona del supporto può subentrare.",
- "À propos de l'annonce « {titre} » :": "In merito all'annuncio « {titre} » :"
+ "À propos de l'annonce « {titre} » :": "In merito all'annuncio « {titre} » :",
+ "préférence inconnue": "preferenza sconosciuta"
 }

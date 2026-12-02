@@ -286,5 +286,6 @@
  "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Ihr Identitätsanbieter liefert keine Adresse: die Auswahl bleibt wirkungslos.",
  "agent IA": "KI-Agent",
  "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "Sie sprechen mit einem automatischen Assistenten (KI-Agent). Ein Mensch vom Support kann übernehmen.",
- "À propos de l'annonce « {titre} » :": "Zur Ankündigung « {titre} » :"
+ "À propos de l'annonce « {titre} » :": "Zur Ankündigung « {titre} » :",
+ "préférence inconnue": "unbekannte Einstellung"
 }
