@@ -37,7 +37,9 @@ need to see the requests and answer them.**
   public key on the server, private key nowhere on the server. Attached photos live outside the
   database, in `data/pieces/`, and get their own encrypted archive.
 - **Four languages**, interface and e-mail: French, German, Italian, English. Each person picks
-  theirs, and receives mail in that language.
+  theirs in Settings, and receives mail in that language.
+- **Each person decides what reaches them.** Their language, whether the team's mail arrives, and
+  whether opening a case sends them an acknowledgement. Empty means "as the instance decides".
 - **It plugs into what you already run**: embeddable views for a dashboard, an optional Prometheus
   exporter, a token API for an agent.
 
@@ -45,12 +47,12 @@ need to see the requests and answer them.**
 
 | | |
 |---|---|
-| Service code | 2,794 lines, one file, commented |
+| Service code | 2,985 lines, one file, commented |
 | Memory at rest | **26 MB** |
-| Empty database | **92 KB**, a single SQLite file |
+| Empty database | **108 KB**, a single SQLite file |
 | Python dependencies | **0** (12 imports, all standard library) |
 | Languages | 4 (FR, DE, IT, EN) |
-| Test assertions | **492** |
+| Test assertions | **578** |
 
 ## Features
 
@@ -62,7 +64,9 @@ need to see the requests and answer them.**
 - follow their conversations, come back, reply
 - find an exchange by search, archives included
 - read the team's announcements
-- choose their language; it is remembered and used for their e-mail too
+- choose their language in Settings; it is remembered and used for their e-mail too
+- choose whether the team's mail reaches them, and whether opening a case sends them an
+  acknowledgement
 - a closed case stays in their list until they have read the closing message — a closure does not
   vanish
 - a warning above the message field: never write a password or a key in clear
@@ -73,8 +77,8 @@ need to see the requests and answer them.**
 - manual closure, or automatic after N days of inactivity
 - paginated archives, search across the whole history
 - publish an announcement, withdraw it
-- e-mail notifications: one per burst of unread replies — never three mails for a conversation that
-  was never opened. A mail is a summons, not a transcript
+- one mail per case and per burst of unread replies — never three mails for a conversation that
+  was never opened, and only to the people who asked for it and read that box
 
 **For operations**
 - container with a **read-only** filesystem, unprivileged uid, no published port
@@ -83,6 +87,9 @@ need to see the requests and answer them.**
 - optional Prometheus exporter, seven useful metrics
 - token API for plugging in an agent (n8n, script, model): each token carries its boxes, its labels
   and its right to close — never more
+- **an agent says so.** Its replies carry a permanent "AI agent" badge, and a notice on its first
+  reply names it. Both are drawn from the role stored in the database, never from the text: the
+  agent cannot remove them
 - automatic schema migration at start-up
 
 ## What it does not do
@@ -137,7 +144,7 @@ BOUEE_LANGUES=fr,de,it,en
 
 Order matters: the first language is the fallback. A fresh install starts in English only, and the
 language picker stays hidden while a single language is configured. Each person chooses theirs from
-the header; it is stored server-side.
+Settings; it is stored server-side.
 
 Customisable texts (acknowledgement, closure, mails) exist **per language** in `/config`: leaving a
 field empty uses the built-in, already translated text. The settings page is translated as well: labels, help texts and counters.
@@ -155,6 +162,7 @@ accepts. A sample is versioned in [`exemples/etiquettes.json`](exemples/etiquett
 
 - **[INSTALL.md](INSTALL.md)** — installation, variables, reverse proxy, backup, monitoring,
   upgrades.
+- **[CHANGELOG.md](CHANGELOG.md)** — what changed, version by version.
 - `app/app.py` — the whole service, one file, commented.
 
 ## Licence

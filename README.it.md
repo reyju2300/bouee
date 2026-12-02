@@ -36,7 +36,9 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
   pubblica sul server, chiave privata da nessuna parte sul server. Le foto allegate stanno fuori dal
   database, in `data/pieces/`, e hanno il proprio archivio cifrato.
 - **Quattro lingue**, interfaccia ed e-mail: francese, tedesco, italiano, inglese. Ognuno sceglie la
-  sua, e riceve la posta in quella lingua.
+  sua in Impostazioni, e riceve la posta in quella lingua.
+- **Ognuno decide cosa riceve.** La propria lingua, se le mail del team arrivano, e se l'apertura di
+  un caso invia una conferma. Vuoto significa «come decide l'istanza».
 - **Si innesta in ciò che già usi**: viste incorporabili per una dashboard, esportatore Prometheus
   opzionale, API a token per un agente.
 
@@ -44,12 +46,12 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 
 | | |
 |---|---|
-| Codice del servizio | 2 794 righe, un file, commentato |
+| Codice del servizio | 2 985 righe, un file, commentato |
 | Memoria a riposo | **26 MB** |
-| Database vuoto | **92 KB**, un solo file SQLite |
+| Database vuoto | **108 KB**, un solo file SQLite |
 | Dipendenze Python | **0** (12 import, tutti dalla libreria standard) |
 | Lingue | 4 (FR, DE, IT, EN) |
-| Asserzioni di test | **492** |
+| Asserzioni di test | **578** |
 
 ## Funzionalità
 
@@ -61,7 +63,8 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 - seguire le proprie conversazioni, tornarci, rispondere
 - ritrovare uno scambio con la ricerca, archivio compreso
 - leggere gli annunci del team
-- scegliere la propria lingua; viene ricordata e vale anche per le e-mail
+- scegliere la propria lingua in Impostazioni; viene ricordata e vale anche per le e-mail
+- scegliere se le mail del team arrivano e se l'apertura di un caso invia una conferma
 - un caso chiuso resta nel suo elenco finché non ha letto il messaggio di chiusura — una chiusura
   non svanisce
 - un avviso sopra il campo del messaggio: non scrivere mai password o chiavi in chiaro
@@ -72,8 +75,8 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 - chiusura manuale, o automatica dopo N giorni di inattività
 - archivi paginati, ricerca su tutta la cronologia
 - pubblicare un annuncio, ritirarlo
-- notifiche e-mail: una per gruppo di risposte non lette — mai tre mail per una conversazione che
-  non è mai stata aperta. Una mail è una convocazione, non un verbale
+- una mail per caso e per gruppo di risposte non lette — mai tre mail per una conversazione, e solo
+  alle persone che l'hanno chiesto e leggono quella casella
 
 **Per l'esercizio**
 - container con filesystem **in sola lettura**, uid non privilegiato, nessuna porta pubblicata
@@ -82,6 +85,9 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 - esportatore Prometheus opzionale, sette metriche utili
 - API a token per collegare un agente (n8n, script, modello): ogni token porta le sue caselle, le
   sue etichette e il suo diritto di chiudere — mai di più
+- **un agente lo dice.** Le sue risposte portano un contrassegno «agente IA» permanente, e un avviso
+  alla sua prima risposta lo nomina. Entrambi sono disegnati dal ruolo nel database, mai dal testo:
+  l'agente non può rimuoverli
 - migrazione dello schema automatica all'avvio
 
 ## Cosa non fa
@@ -136,7 +142,7 @@ BOUEE_LANGUES=fr,de,it,en
 
 L'ordine conta: la prima lingua è quella di ripiego. Un'installazione nuova parte solo in inglese, e
 il selettore resta nascosto finché è configurata una sola lingua. Ognuno sceglie la propria
-nell'intestazione; viene salvata lato server.
+in Impostazioni; viene salvata lato server.
 
 I testi personalizzabili (conferma, chiusura, mail) esistono **per lingua**, in `/config`: lasciare
 un campo vuoto usa il testo integrato, già tradotto. Anche la pagina delle impostazioni è tradotta: etichette, testi di aiuto e contatori.
@@ -155,6 +161,7 @@ La via più semplice è partire dall'esistente: **`Export`** produce esattamente
 
 - **[INSTALL.it.md](INSTALL.it.md)** — installazione, variabili, reverse proxy, backup, supervisione,
   aggiornamento.
+- **[CHANGELOG.md](CHANGELOG.md)** — cosa è cambiato, versione per versione.
 - `app/app.py` — tutto il servizio, un solo file, commentato.
 
 ## Licenza

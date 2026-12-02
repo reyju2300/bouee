@@ -5,6 +5,11 @@
 # `profiles: ["outils"]`, so it is invoked on demand with
 # `docker compose run --rm sauvegarde`.
 FROM python:3.13-alpine
+# The base image's packages do not move while its digest stays the same: measured
+# on 2026-11-29, `python:3.13-alpine` still carried zlib 1.3.2-r1, flagged
+# critical (fixed in 1.4-r0), and OpenSSL 3.5.9-r0 (fixed in r1). Packages are
+# therefore upgraded explicitly. Accepted trade-off: two builds of the same
+# commit may differ, since each takes whatever packages are current.
 RUN apk upgrade --no-cache
 
 # `age` does the encryption; `tini` reaps child processes and avoids zombies

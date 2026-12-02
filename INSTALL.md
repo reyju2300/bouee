@@ -80,6 +80,7 @@ All are read at start-up. Only `BOUEE_ROOT`, `BOUEE_HOST` and `SAV_GROUPS` are m
 | `BOUEE_BOXES` | `sav\|Le S.A.V.\|sav,admins` | boxes: `id\|label\|groups`, separated by `;` |
 | `BOUEE_TOPICS` | French set | starting labels: `id\|label`, separated by `;` |
 | `BOUEE_LANGUES` | `en` | offered languages, comma-separated; the first is the fallback (`fr,de,it,en`) |
+| `BOUEE_ACCUSE_DELAI_S` | `5` | seconds added to the acknowledgement's date, so the person sees their own message first (0 = immediate, 300 maximum) |
 | `BOUEE_TITRE` | `Bouée` | title shown in pages |
 | `BOUEE_DASHBOARD_URL` | empty | dashboard you came from (back button of `/notifs`) |
 | `BOUEE_HOST_PUBLIC` | `BOUEE_HOST` | base of links sent in notifications |
@@ -318,13 +319,24 @@ curl -s -X POST -H "Authorization: Bearer ***" -H "Content-Type: application/jso
 be switched off without consequence — that is what makes the connection identical from n8n, a bash
 cron job or a local model.
 
-`BOUEE_TOKEN` (environment variable) is still accepted for compatibility: it means "all boxes",
-cannot be revoked hot, and gives no access to token management.
+`BOUEE_TOKEN` (environment variable) is now a **bootstrap token**: accepted only while no named
+token exists, which is what lets a fresh installation be driven before anyone has opened Settings. As
+soon as one token is created there, the variable is refused — `401`, no restart needed — and the
+start-up log says so. A token revoked in Settings therefore stays revoked, even if the same value sits
+in the environment.
 
 ## 10. E-mail notifications
 
 Warn the user when the support team replies. **Disabled by default**, and simulation mode is on top
 of it: nothing leaves the NAS until someone explicitly asks for it.
+
+**Who receives what is a personal choice.** The switch below decides whether mail leaves the
+instance at all; each person then decides, in Settings, whether it reaches them — an empty choice
+follows the instance. The support team has the same setting, and is only summoned for the boxes it
+reads.
+
+A team member receives one mail per case and per burst of unread replies: never one per message, and
+never for a case they have just answered themselves — writing counts as reading.
 
 | Setting (`/config`) | Values |
 |---|---|

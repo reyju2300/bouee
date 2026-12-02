@@ -38,7 +38,9 @@ muss die Anfragen sehen und beantworten können.**
   Server. Angehängte Fotos liegen außerhalb der Datenbank, in `data/pieces/`, und bekommen ihre
   eigene verschlüsselte Sicherung.
 - **Vier Sprachen**, Oberfläche und E-Mail: Französisch, Deutsch, Italienisch, Englisch. Jede
-  Person wählt ihre, und erhält Post in dieser Sprache.
+  Person wählt ihre in den Einstellungen, und erhält Post in dieser Sprache.
+- **Jede Person entscheidet, was sie erreicht.** Ihre Sprache, ob die Mails des Teams ankommen und
+  ob die Eröffnung eines Falls eine Bestätigung auslöst. Leer heißt „wie die Instanz entscheidet".
 - **Es dockt an, was du schon betreibst**: einbettbare Ansichten für ein Dashboard, optionaler
   Prometheus-Exporter, Token-API für einen Agenten.
 
@@ -46,12 +48,12 @@ muss die Anfragen sehen und beantworten können.**
 
 | | |
 |---|---|
-| Dienstcode | 2 794 Zeilen, eine Datei, kommentiert |
+| Dienstcode | 2 985 Zeilen, eine Datei, kommentiert |
 | Arbeitsspeicher im Ruhezustand | **26 MB** |
-| Leere Datenbank | **92 KB**, eine SQLite-Datei |
+| Leere Datenbank | **108 KB**, eine SQLite-Datei |
 | Python-Abhängigkeiten | **0** (12 Importe, alle Standardbibliothek) |
 | Sprachen | 4 (FR, DE, IT, EN) |
-| Test-Zusicherungen | **492** |
+| Test-Zusicherungen | **578** |
 
 ## Funktionen
 
@@ -63,7 +65,8 @@ muss die Anfragen sehen und beantworten können.**
 - die eigenen Gespräche verfolgen, zurückkehren, antworten
 - ein Gespräch per Suche wiederfinden, Archiv eingeschlossen
 - die Ankündigungen des Teams lesen
-- die eigene Sprache wählen; sie wird gespeichert und gilt auch für die E-Mails
+- die eigene Sprache in den Einstellungen wählen; sie wird gespeichert und gilt auch für die E-Mails
+- wählen, ob die Mails des Teams ankommen und ob die Eröffnung eines Falls eine Bestätigung auslöst
 - ein geschlossener Fall bleibt in der Liste, bis die Schlussnachricht gelesen ist — ein Abschluss
   verschwindet nicht
 - ein Hinweis über dem Nachrichtenfeld: niemals ein Passwort oder einen Schlüssel im Klartext
@@ -75,8 +78,8 @@ muss die Anfragen sehen und beantworten können.**
 - manuell schließen, oder automatisch nach N Tagen Untätigkeit
 - seitenweise Archive, Suche über die ganze Historie
 - eine Ankündigung veröffentlichen und zurückziehen
-- E-Mail-Benachrichtigungen: eine pro Schub ungelesener Antworten — nie drei Mails für ein
-  Gespräch, das nie geöffnet wurde. Eine Mail ist eine Aufforderung, kein Protokoll
+- eine Mail pro Fall und pro Schub ungelesener Antworten — nie drei Mails für ein Gespräch, und nur
+  an die Personen, die es verlangt haben und dieses Postfach lesen
 
 **Für den Betrieb**
 - Container mit **schreibgeschütztem** Dateisystem, unprivilegierter uid, kein veröffentlichter Port
@@ -85,6 +88,9 @@ muss die Anfragen sehen und beantworten können.**
 - optionaler Prometheus-Exporter, sieben nützliche Metriken
 - Token-API, um einen Agenten anzubinden (n8n, Skript, Modell): jedes Token trägt seine Postfächer,
   seine Etiketten und sein Schließrecht — nie mehr
+- **ein Agent sagt es.** Seine Antworten tragen dauerhaft eine Marke „KI-Agent", und ein Hinweis an
+  seiner ersten Antwort nennt ihn. Beides wird aus der Rolle in der Datenbank gezeichnet, nie aus
+  dem Text: der Agent kann es nicht entfernen
 - automatische Schema-Migration beim Start
 
 ## Was es nicht tut
@@ -140,7 +146,7 @@ BOUEE_LANGUES=fr,de,it,en
 
 Die Reihenfolge zählt: die erste Sprache ist der Rückfall. Eine neue Installation startet nur auf
 Englisch, und die Sprachwahl bleibt verborgen, solange eine einzige Sprache konfiguriert ist. Jede
-Person wählt ihre in der Kopfzeile; sie wird serverseitig gespeichert.
+Person wählt ihre in den Einstellungen; sie wird serverseitig gespeichert.
 
 Anpassbare Texte (Bestätigung, Schluss, Mails) gibt es **pro Sprache** in `/config`: ein leeres
 Feld verwendet den eingebauten, bereits übersetzten Text. Auch die Einstellungsseite ist übersetzt: Bezeichnungen, Hilfetexte und Zähler.
@@ -158,6 +164,7 @@ akzeptiert. Ein Beispiel liegt unter [`exemples/etiquettes.json`](exemples/etiqu
 
 - **[INSTALL.de.md](INSTALL.de.md)** — Installation, Variablen, Reverse-Proxy, Sicherung, Überwachung,
   Aktualisierung.
+- **[CHANGELOG.md](CHANGELOG.md)** — was sich geändert hat, Version für Version.
 - `app/app.py` — der ganze Dienst, eine Datei, kommentiert.
 
 ## Lizenz

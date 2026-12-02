@@ -87,6 +87,7 @@ obligatoires.
 | `BOUEE_BOXES` | `sav\|Le S.A.V.\|sav,admins` | guichets : `id\|libellé\|groupes`, séparés par `;` |
 | `BOUEE_TOPICS` | jeu français | étiquettes d'amorçage : `id\|libellé`, séparées par `;` |
 | `BOUEE_LANGUES` | `en` | langues proposées, séparées par des virgules ; la première sert de repli (`fr,de,it,en`) |
+| `BOUEE_ACCUSE_DELAI_S` | `5` | secondes ajoutées à la date de l'accusé, pour que la personne voie d'abord son propre message (0 = immédiat, 300 maximum) |
 | `BOUEE_TITRE` | `Bouée` | titre affiché dans les pages |
 | `BOUEE_DASHBOARD_URL` | vide | tableau de bord d'où l'on vient (bouton retour de `/notifs`) |
 | `BOUEE_HOST_PUBLIC` | `BOUEE_HOST` | base des liens envoyés dans les notifications |
@@ -331,13 +332,23 @@ curl -s -X POST -H "Authorization: Bearer <jeton>" -H "Content-Type: application
 l'agent peut être éteint sans conséquence — c'est ce qui rend le branchement identique depuis n8n,
 un cron bash ou un modèle local.
 
-`BOUEE_TOKEN` (variable d'environnement) reste accepté pour compatibilité : il vaut « toutes les
-boîtes », ne peut pas être révoqué à chaud, et ne donne pas accès à la gestion des jetons.
+`BOUEE_TOKEN` (variable d'environnement) est désormais un **jeton d'amorçage** : il n'est accepté
+que tant qu'aucun jeton nommé n'existe, ce qui permet de piloter une installation neuve avant que
+quiconque ait ouvert Réglages. Dès qu'un jeton y est créé, la variable est refusée — `401`, sans
+redémarrage — et le journal de démarrage le dit. Un jeton révoqué dans Réglages le reste donc, même
+si la même valeur traîne dans l'environnement.
 
 ## 10. Notifications par mail
 
 Prévenir l'utilisateur quand le S.A.V. répond. **Désactivé par défaut**, et le mode simulation est
 actif en plus : rien ne sort du NAS tant que quelqu'un ne l'a pas demandé explicitement.
+
+**Qui reçoit quoi est un choix personnel.** L'interrupteur ci-dessous décide si du courrier quitte
+l'instance ; ensuite, chaque personne décide dans Réglages s'il lui parvient — un choix vide suit
+l'instance. Le S.A.V. dispose du même réglage, et n'est convoqué que pour les boîtes qu'il lit.
+
+Un membre du S.A.V. reçoit un mail par cas et par série de réponses non lues : jamais un par message,
+et jamais pour un cas auquel il vient de répondre — écrire vaut lire.
 
 | Réglage (`/config`) | Valeurs |
 |---|---|
