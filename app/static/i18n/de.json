@@ -302,5 +302,7 @@
  "Un nouveau message attend une réponse dans « {sujet} ».": "Eine neue Nachricht wartet in « {sujet} » auf eine Antwort.",
  "Recevoir un mail quand un cas m'attend": "E-Mail erhalten, wenn ein Fall auf mich wartet",
  "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.": "Eine einzige E-Mail pro Fall, solange niemand im Team ihn gelesen hat.",
- "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Ihr Identitätsanbieter liefert keine Adresse: die Auswahl bleibt wirkungslos."
+ "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Ihr Identitätsanbieter liefert keine Adresse: die Auswahl bleibt wirkungslos.",
+ "agent IA": "KI-Agent",
+ "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "Sie sprechen mit einem automatischen Assistenten (KI-Agent). Ein Mensch vom Support kann übernehmen."
 }

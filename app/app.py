@@ -1265,6 +1265,24 @@ def purger_pieces_orphelines(jours=1):
     return len(rows)
 
 
+def jetons_agents_existent():
+    """True as soon as one agent token is stored.
+
+    The historical token (`BOUEE_TOKEN`, "all the boxes", revocable from nowhere)
+    is a bootstrap for a fresh install. Accepting it next to real tokens makes
+    revocation ineffective — and when both carry the same value, revoking the
+    named token silently hands over to the wider path instead of cutting access
+    (measured on 2026-12-02: revoked token answered 200). Hence: the bootstrap
+    only works while the table is empty. A failed read refuses it rather than
+    opening a door.
+    """
+    try:
+        with tx() as conn:
+            return conn.execute("SELECT 1 FROM agent_tokens LIMIT 1").fetchone() is not None
+    except sqlite3.Error:
+        return True
+
+
 def jeton_agent(jeton):
     """Identity carried by a named token, or None. The fingerprint is compared in
     SQL on a dedicated column: the clear token exists nowhere in the database."""
@@ -1336,6 +1354,9 @@ class Handler(BaseHTTPRequestHandler):
             # Compatibility: the old single token of the environment variable.
             # It means "all the boxes" and cannot manage other tokens.
             if BOT_TOKEN and secrets.compare_digest(jeton, BOT_TOKEN):
+                if jetons_agents_existent():
+                    log("normal", "[jeton] jeton historique refusé : des jetons d'agent existent")
+                    return None
                 name = (self.headers.get("X-Bouee-Actor") or "agent").strip()[:64]
                 return {"user": name, "name": name, "email": "", "agent": True,
                         "bot": True, "groups": set(AGENT_GROUPS),
@@ -2050,6 +2071,13 @@ class Handler(BaseHTTPRequestHandler):
                 "  FROM messages m LEFT JOIN pieces p ON p.msg_id = m.id"
                 " WHERE m.conv_id=? AND m.created_at<=? AND m.id>? ORDER BY m.id",
                 (conv_id, int(time.time()), apres)).fetchall()
+            # The first answer written by an agent token: the interface puts the
+            # disclosure line there, once per case ("informed at the latest at the
+            # first interaction"). Computed here rather than stored as a flag,
+            # so it stays true whatever the order of arrival.
+            premier_agent = conn.execute(
+                "SELECT MIN(id) FROM messages WHERE conv_id=? AND role='agent'",
+                (conv_id,)).fetchone()[0]
             top = msgs[-1]["id"] if msgs else 0
             col = "agent_read_upto" if ident["agent"] else "user_read_upto"
             conn.execute(f"UPDATE conversations SET {col}=? WHERE id=? AND {col}<?",
@@ -2059,6 +2087,7 @@ class Handler(BaseHTTPRequestHandler):
         for m in msgs:
             d = dict(m)
             d["auto"] = bool(d["auto"])
+            d["premier_agent"] = bool(premier_agent) and m["id"] == premier_agent
             # `mine` is computed here: comparing names on the browser side breaks as
             # soon as a user changes their display name (measured: `Julien` vs
             # `Julien Rey` and no bubble on the right any more).
@@ -3003,6 +3032,13 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     log("normal", f"en-têtes d'identité crus depuis {PROXYS_DE_CONFIANCE!r}"
                   f" — {len(ips_proxy())} adresse(s) résolue(s)")
+    if BOT_TOKEN:
+        if jetons_agents_existent():
+            log("erreur", "BOUEE_TOKEN IGNORÉ : des jetons d'agent existent en base."
+                          " Retirez la variable ou révoquez les jetons — un seul régime à la fois.")
+        else:
+            log("normal", "BOUEE_TOKEN accepté comme jeton d'amorçage : créez un jeton nommé"
+                          " dans /config → Agents, il prendra le relais.")
     if PORT_AGENT and PORT_AGENT != port:
         threading.Thread(target=servir, args=(PORT_AGENT, HandlerAgent), daemon=True).start()
         log("normal", f"écoute agents sur :{PORT_AGENT} — jeton obligatoire, en-têtes ignorés")

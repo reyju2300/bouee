@@ -302,5 +302,7 @@
  "Un nouveau message attend une réponse dans « {sujet} ».": "Un nouveau message attend une réponse dans « {sujet} ».",
  "Recevoir un mail quand un cas m'attend": "Recevoir un mail quand un cas m'attend",
  "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.": "Un seul mail par cas, tant que personne de l'équipe ne l'a pas lu.",
- "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet."
+ "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.": "Aucune adresse n'est fournie par votre fournisseur d'identité : la case restera sans effet.",
+ "agent IA": "agent IA",
+ "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais.": "Vous dialoguez avec un assistant automatique (agent IA). Un humain du S.A.V. peut prendre le relais."
 }
