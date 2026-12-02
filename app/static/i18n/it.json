@@ -27,7 +27,6 @@
  "Bouée — messages du S.A.V.": " Bouée — messaggi del supporto",
  "Bouée — messages à lire": " Bouée — messaggi da leggere",
  "Bouée — notifications": " Bouée — notifiche",
- "Bouée — paramètres du S.A.V.": " Bouée — impostazioni del supporto",
  "Boîtes visibles — rien de coché : toutes": "Caselle visibili — nessuna selezionata: tutte",
  "Cette issue est close. Si le problème revient, ouvrez un nouveau sujet.": "Questo caso è chiuso. Se il problema si ripresenta, apri una nuova richiesta.",
  "Cette page est réservée au S.A.V.": "Questa pagina è riservata al supporto.",
@@ -286,5 +285,15 @@
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre": "Chiuda subito con il termine salvato, senza attendere",
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre le passage automatique (toutes les 15 minutes). Utile après avoir changé le délai.": "Chiuda subito con il termine salvato, senza attendere il passaggio automatico (ogni 15 minuti). Utile dopo aver cambiato il termine.",
  "signé « Le S.A.V. », et peut répondre. Votre nom d'administrateur reste enregistré,": "firmato «Supporto», e può rispondere. Il suo nome di amministratore resta registrato,",
- "Écrivez votre message…": "Scriva il suo messaggio..."
+ "Écrivez votre message…": "Scriva il suo messaggio...",
+ "Bouée — réglages": "Bouée — impostazioni",
+ "Mes préférences": "Le mie preferenze",
+ "Ces réglages suivent votre compte, sur n'importe quel poste.": "Queste preferenze seguono il Suo account, su qualsiasi postazione.",
+ "Recevoir un mail quand le S.A.V. répond": "Ricevere un'e-mail quando il supporto risponde",
+ "Un seul mail par série de réponses non lues, dans votre langue.": "Una sola e-mail per serie di risposte non lette, nella Sua lingua.",
+ "Les mails sont désactivés par le S.A.V. : votre choix s'appliquera le jour où ils seront activés.": "Le e-mail sono disattivate dal supporto: la Sua scelta si applicherà dal giorno in cui verranno attivate.",
+ "Accusé de réception à l'ouverture d'un cas": "Conferma di ricezione all'apertura di un caso",
+ "Préférences enregistrées.": "Preferenze salvate.",
+ "valeur attendue : oui, non, ou vide": "valore atteso: oui, non o vuoto",
+ "aucune préférence à enregistrer": "nessuna preferenza da salvare"
 }

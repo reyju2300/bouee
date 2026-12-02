@@ -27,7 +27,6 @@
  "Bouée — messages du S.A.V.": " Bouée — support messages",
  "Bouée — messages à lire": " Bouée — unread messages",
  "Bouée — notifications": " Bouée — notifications",
- "Bouée — paramètres du S.A.V.": " Bouée — support settings",
  "Boîtes visibles — rien de coché : toutes": "Visible boxes — none ticked: all",
  "Cette issue est close. Si le problème revient, ouvrez un nouveau sujet.": "This case is closed. If the problem returns, open a new request.",
  "Cette page est réservée au S.A.V.": "This page is reserved for support.",
@@ -286,5 +285,15 @@
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre": "Closes right away with the saved delay, without waiting",
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre le passage automatique (toutes les 15 minutes). Utile après avoir changé le délai.": "Closes right away with the saved delay, without waiting for the automatic run (every 15 minutes). Useful after changing the delay.",
  "signé « Le S.A.V. », et peut répondre. Votre nom d'administrateur reste enregistré,": "signed “The support team”, and can reply. Your administrator name stays recorded,",
- "Écrivez votre message…": "Write your message..."
+ "Écrivez votre message…": "Write your message...",
+ "Bouée — réglages": "Bouée — settings",
+ "Mes préférences": "My preferences",
+ "Ces réglages suivent votre compte, sur n'importe quel poste.": "These settings follow your account, on any computer.",
+ "Recevoir un mail quand le S.A.V. répond": "Receive a mail when support replies",
+ "Un seul mail par série de réponses non lues, dans votre langue.": "One mail per series of unread replies, in your language.",
+ "Les mails sont désactivés par le S.A.V. : votre choix s'appliquera le jour où ils seront activés.": "Mails are disabled by support: your choice applies on the day they are enabled.",
+ "Accusé de réception à l'ouverture d'un cas": "Acknowledgement when a case is opened",
+ "Préférences enregistrées.": "Preferences saved.",
+ "valeur attendue : oui, non, ou vide": "expected value: oui, non or empty",
+ "aucune préférence à enregistrer": "no preference to save"
 }

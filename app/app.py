@@ -434,18 +434,23 @@ def _seed_boxes(conn):
         )
 
 
+# Delay before the acknowledgement appears, in seconds. It is a rhythm of the
+# service, not a preference of the reader: an environment variable rather than a
+# constant, so that a test or an operator can set it without touching the
+# database (0 = immediate). 300 s is the ceiling that `post_config` enforced.
+try:
+    ACCUSE_DELAI = max(0, min(300, int(os.environ.get("BOUEE_ACCUSE_DELAI_S") or 5)))
+except ValueError:
+    ACCUSE_DELAI = 5
+
 # ---------- settings editable by the support team ---------------------------
 # Default values; the `settings` table overrides them. A setting is re-read on
 # every use (no cache): a change in the configuration page
 # takes effect on the next message, without a restart.
 REGLAGES = {
-    "accuse_actif": ("1", "Envoyer un accusé de réception à l'ouverture d'un cas"),
-
-    "accuse_delai_s": (
-        "5",
-        "Délai avant l'apparition de l'accusé (secondes) — un accusé instantané se lit "
-        "comme un écho, pas comme un message reçu",
-    ),
+    # The acknowledgement is no longer an instance setting: each person chooses it
+    # in "My preferences" (see `pref_user`). Only its delay stays a deployment
+    # constant, `ACCUSE_DELAI`, because it is a rhythm of the service.
     "cloture_auto_jours": ("0", "Clôture automatique après N jours d'inactivité (0 = jamais)"),
 
     # Mail notifications. Disabled by default: nothing leaves the NAS until
@@ -516,6 +521,32 @@ def langue_de_user(conn, user):
     except Exception:
         pass
     return LANGUE_REPLI
+
+
+def pref_user(conn, user):
+    """Recorded preferences of one person: language, mail, acknowledgement.
+
+    Empty strings mean "no choice": the caller falls back on the instance
+    setting. One read, used by the mail notifier, the acknowledgement and
+    `/api/me` — the three places that must know before answering. A database
+    from before v9 has no such columns: the read then returns the defaults
+    instead of breaking the request.
+    """
+    out = {"langue": "", "mail": "", "accuse": ""}
+    try:
+        r = conn.execute("SELECT langue, mail, accuse FROM preferences WHERE user=?",
+                         (user,)).fetchone()
+        if r:
+            for cle in out:
+                out[cle] = (r[cle] or "").strip()
+    except Exception as e:
+        log("erreur", f"lecture des préférences de {user!r} : {type(e).__name__}")
+    if out["langue"] not in LANGUES:
+        out["langue"] = ""
+    for cle in ("mail", "accuse"):
+        if out[cle] not in ("oui", "non"):
+            out[cle] = ""
+    return out
 
 
 def _gabarit(modele, sujet, lien):
@@ -607,6 +638,13 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
             conv = conn.execute("SELECT * FROM conversations WHERE id=?",
                                 (conv_id,)).fetchone()
             if not conv:
+                return
+            # A personal refusal wins over the instance setting: whoever asked for
+            # no mail gets none, closure included. The instance stays sovereign
+            # the other way round — `mail_actif` returned above, so a `oui` never
+            # turns the mails back on.
+            if pref_user(conn, conv["owner"])["mail"] == "non":
+                log("normal", f"[mail] {conv['owner']!r} ne souhaite pas de mail — rien envoyé")
                 return
             if cfg.get("mail_quand") == "premiere_cloture" and evenement != "cloture":
                 # `premiere_cloture` = the first answer, then the closure.
@@ -970,9 +1008,26 @@ def _migrer_v8(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_pieces_msg ON pieces(msg_id)")
 
 
+def _migrer_v9(conn):
+    """v9: two personal preferences next to the language.
+
+    `''` means "no choice, follow the instance": the mail follows `mail_actif`,
+    the acknowledgement is written. A row may carry an empty language — someone
+    who only chose their mail — and `pref_user` reads it back as "no
+    preference": the empty string is never a language on offer.
+    """
+    # Every migration replays on each start: adding a column twice raises
+    # `duplicate column name`, and the application then refuses to boot — the
+    # suite caught it on the second launch (test_v25, 2026-12-02).
+    colonnes = {r["name"] for r in conn.execute("PRAGMA table_info(preferences)")}
+    for nom in ("mail", "accuse"):
+        if nom not in colonnes:
+            conn.execute(f"ALTER TABLE preferences ADD COLUMN {nom} TEXT NOT NULL DEFAULT ''")
+
+
 def init_db():
     """Runs the migrations in the historical order, one function per version,
-    then stamps the database at v8.
+    then stamps the database at v9.
 
     That order is the order the statements have always run in: the migrations
     replay on an existing database, so it is not to be sorted by version number.
@@ -994,6 +1049,7 @@ def init_db():
         _migrer_v2_reprise(conn, reprise)
         _migrer_v7(conn)
         _migrer_v8(conn)
+        _migrer_v9(conn)
         # One-off catch-up, without any schema change: the cases already closed
         # when this rule appeared must not all reappear in the users' current
         # list. Their unread marker is pushed to the last message, once; a flag
@@ -1008,7 +1064,7 @@ def init_db():
             conn.execute(
                 "INSERT OR REPLACE INTO settings(key, value, updated_at)"
                 " VALUES('clos_rattrapage','1',?)", (int(time.time()),))
-        conn.execute("PRAGMA user_version=8")
+        conn.execute("PRAGMA user_version=9")
 
 
 # ---------- helpers ---------------------------------------------------------
@@ -1474,6 +1530,8 @@ class Handler(BaseHTTPRequestHandler):
     def get_me(self, ident):
         with tx() as conn:
             etiquettes = lire_topics(conn)
+            pref = pref_user(conn, ident["user"])
+            mail_instance = reglages(conn).get("mail_actif") == "1"
         return self._json(200, {
             "user": ident["user"], "name": ident["name"], "agent": ident["agent"],
             "boxes": [{"id": b["id"], "label": b["label"]} for b in BOXES],
@@ -1484,6 +1542,11 @@ class Handler(BaseHTTPRequestHandler):
             # browser header, which only serves for the first contact.
             "langue": self.langue(ident),
             "langues": list(LANGUES),
+            # Personal preferences, and whether the instance allows mails at all:
+            # the settings page must be able to explain an inactive box without
+            # opening `/api/config`, which stays reserved to the support team.
+            "mail": pref["mail"], "accuse": pref["accuse"],
+            "mail_instance": mail_instance,
             "lu": sorted(self._boites_lues(ident)),
         })
 
@@ -1537,23 +1600,42 @@ class Handler(BaseHTTPRequestHandler):
         data = self._corps()
         if data is None:
             return self._json(400, {"error": "format invalide"})
-        langue = langue_demandee(data.get("langue"))
-        if not langue:
-            return self._json(400, {"error": "langue non proposée",
-                                    "langues": list(LANGUES)})
         # Only machine tokens are refused. A human of the support team is marked
-        # `agent` too: distinguish them on `bot`, otherwise the staff could
-        # not choose their language.
+        # `agent` too: distinguish them on `bot`, otherwise the staff could not
+        # choose their language nor their mails.
         if ident.get("bot"):
             return self._json(403, {"error": "réservé aux utilisateurs"})
+        choix = {}
+        if "langue" in data:
+            langue = langue_demandee(data.get("langue"))
+            if not langue:
+                return self._json(400, {"error": "langue non proposée",
+                                        "langues": list(LANGUES)})
+            choix["langue"] = langue
+        for cle in ("mail", "accuse"):
+            if cle in data:
+                valeur = str(data.get(cle) or "").strip().lower()
+                if valeur not in ("", "oui", "non"):
+                    return self._json(400, {"error": "valeur attendue : oui, non, ou vide"})
+                choix[cle] = valeur
+        if not choix:
+            return self._json(400, {"error": "aucune préférence à enregistrer"})
+        # Read, merge, write: sending only `mail` must not wipe the language.
+        # An empty language is legal in the table — someone who only chose their
+        # mail — and `pref_user` reads it back as "no preference".
         with tx() as conn:
+            actuel = pref_user(conn, ident["user"])
+            actuel.update(choix)
             conn.execute(
-                "INSERT INTO preferences(user, langue, updated_at) VALUES(?,?,?)"
+                "INSERT INTO preferences(user, langue, mail, accuse, updated_at)"
+                " VALUES(?,?,?,?,?)"
                 " ON CONFLICT(user) DO UPDATE SET langue=excluded.langue,"
+                " mail=excluded.mail, accuse=excluded.accuse,"
                 " updated_at=excluded.updated_at",
-                (ident["user"], langue, int(time.time())))
-        log("normal", f"langue de {ident['user']} : {langue}")
-        return self._json(200, {"ok": True, "langue": langue})
+                (ident["user"], actuel["langue"], actuel["mail"], actuel["accuse"],
+                 int(time.time())))
+        log("normal", f"préférences de {ident['user']} : {choix}")
+        return self._json(200, {"ok": True, **actuel})
 
     def serve_static(self, nom):
         chemin = os.path.join(os.path.dirname(STATIC_INDEX) or ".", nom)
@@ -1899,8 +1981,7 @@ class Handler(BaseHTTPRequestHandler):
                 WHERE m.role='user' AND c.status='open'
                 """).fetchone()[0],
         }
-        types = {"accuse_actif": "bool", "mail_actif": "bool",
-                 "mail_simulation": "bool", "accuse_delai_s": "nombre",
+        types = {"mail_actif": "bool", "mail_simulation": "bool",
                  "cloture_auto_jours": "nombre"}
         # Labels are set here since v5: the screen needs the
         # list, and to know how many cases and messages use each of them
@@ -1939,16 +2020,6 @@ class Handler(BaseHTTPRequestHandler):
         if data is None:
             return self._json(400, {"error": "format invalide"})
         valide = {}
-        if "accuse_actif" in data:
-            valide["accuse_actif"] = "1" if booleen(data["accuse_actif"]) else "0"
-        if "accuse_delai_s" in data:
-            try:
-                d = int(data["accuse_delai_s"])
-            except (TypeError, ValueError):
-                return self._json(400, {"error": "délai d'accusé invalide"})
-            if not 0 <= d <= 300:
-                return self._json(400, {"error": "délai d'accusé attendu entre 0 et 300 secondes"})
-            valide["accuse_delai_s"] = str(d)
         if "cloture_auto_jours" in data:
             try:
                 j = int(data["cloture_auto_jours"])
@@ -2374,7 +2445,7 @@ class Handler(BaseHTTPRequestHandler):
                 # only for a user message. It carries `auto=1` so
                 # that the `sans réponse` counters do not take it for an
                 # answer from the support team.
-                if role == "user" and booleen(cfg.get("accuse_actif", "1")):
+                if role == "user" and pref_user(conn, ident["user"])["accuse"] != "non":
                     # The acknowledgement is read by the person who has just written: it is their
                     # language, not the one of the administrator.
                     texte_accuse = texte_reglage(cfg, "accuse_texte",
@@ -2384,10 +2455,7 @@ class Handler(BaseHTTPRequestHandler):
                         # verification covers it), but dated a few seconds
                         # later: reads filter on created_at, so that
                         # the user sees their message, then the acknowledgement arrives.
-                        try:
-                            delai = max(0, min(300, int(cfg.get("accuse_delai_s") or 0)))
-                        except (TypeError, ValueError):
-                            delai = 5
+                        delai = ACCUSE_DELAI
                         conn.execute(
                             "INSERT INTO messages(conv_id, author, role, auto, topic, body,"
                             " created_at) VALUES(?,?,?,?,?,?,?)",

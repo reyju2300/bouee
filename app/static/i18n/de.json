@@ -27,7 +27,6 @@
  "Bouée — messages du S.A.V.": " Bouée — Support-Nachrichten",
  "Bouée — messages à lire": " Bouée — ungelesene Nachrichten",
  "Bouée — notifications": " Bouée — Benachrichtigungen",
- "Bouée — paramètres du S.A.V.": " Bouée — Support-Einstellungen",
  "Boîtes visibles — rien de coché : toutes": "Sichtbare Boxen — keine angehakt: alle",
  "Cette issue est close. Si le problème revient, ouvrez un nouveau sujet.": "Dieser Fall ist geschlossen. Bei erneutem Auftreten bitte eine neue Anfrage öffnen.",
  "Cette page est réservée au S.A.V.": "Diese Seite ist dem Support vorbehalten.",
@@ -286,5 +285,15 @@
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre": "Schließen Sie sofort mit der gespeicherten Frist, ohne zu warten",
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre le passage automatique (toutes les 15 minutes). Utile après avoir changé le délai.": "Schließen Sie sofort mit der gespeicherten Frist, ohne auf den automatischen Lauf (alle 15 Minuten) zu warten. Nützlich, nachdem die Frist geändert wurde.",
  "signé « Le S.A.V. », et peut répondre. Votre nom d'administrateur reste enregistré,": "mit « Support » unterzeichnet, und kann antworten. Ihr Administratorname bleibt gespeichert,",
- "Écrivez votre message…": "Nachricht schreiben..."
+ "Écrivez votre message…": "Nachricht schreiben...",
+ "Bouée — réglages": "Bouée — Einstellungen",
+ "Mes préférences": "Meine Einstellungen",
+ "Ces réglages suivent votre compte, sur n'importe quel poste.": "Diese Einstellungen folgen Ihrem Konto, auf jedem Rechner.",
+ "Recevoir un mail quand le S.A.V. répond": "Eine E-Mail erhalten, wenn der Support antwortet",
+ "Un seul mail par série de réponses non lues, dans votre langue.": "Eine einzige E-Mail pro Serie ungelesener Antworten, in Ihrer Sprache.",
+ "Les mails sont désactivés par le S.A.V. : votre choix s'appliquera le jour où ils seront activés.": "Die E-Mails sind vom Support deaktiviert: Ihre Wahl gilt ab dem Tag, an dem er sie aktiviert.",
+ "Accusé de réception à l'ouverture d'un cas": "Eingangsbestätigung beim Öffnen eines Falls",
+ "Préférences enregistrées.": "Einstellungen gespeichert.",
+ "valeur attendue : oui, non, ou vide": "erwarteter Wert: oui, non oder leer",
+ "aucune préférence à enregistrer": "keine Einstellung zu speichern"
 }

@@ -127,7 +127,6 @@ const LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" width="24" height="24"
 // The two header icons are SVG, not emoji: a headless browser has no emoji font
 // and drew them as empty squares — the same reason the paperclip became an SVG.
 const ICONE_ENV = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>';
-const ICONE_GLOBE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
 
 const CSS_ENTETE = `
 /* The header owns its geometry: pages carry their own button{...} rules (the
@@ -157,57 +156,14 @@ header #titre-page{position:absolute;left:50%;top:50%;transform:translate(-50%,-
   header .lien:hover{color:var(--text);border-color:var(--muted)}
   header .lien[aria-current]{color:var(--text);border-color:var(--muted)}
   header .who{margin-left:auto;color:var(--muted);font-size:.78rem}
-  .panneau-langue{position:fixed;z-index:50;background:var(--card,#161b22);border:1px solid var(--line);
-    border-radius:.5rem;padding:.25rem;display:flex;flex-direction:column;min-width:150px;
-    box-shadow:0 8px 24px #0008}
-  .panneau-langue button{background:transparent;border:0;color:var(--text);text-align:left;
-    padding:.45rem .6rem;border-radius:.35rem;cursor:pointer;font:inherit;font-size:.85rem}
-  .panneau-langue button:hover{background:#ffffff12}
-  .panneau-langue button[aria-current=true]{color:var(--blue,#3b82f6);font-weight:600}
   @media (max-width:700px){ header .who{display:none} header h1{font-size:.9rem}
     header #titre-page{display:none} }
 `;
 
+// Native names of the offered languages: the settings page builds its list from
+// them, and a language is never translated into another.
 const NOMS_LANGUES = {fr: 'Français', de: 'Deutsch', it: 'Italiano', en: 'English'};
-
-function fermerPanneauLangue() {
-  const p = document.querySelector('.panneau-langue');
-  if (p) p.remove();
-}
-
-// The language choice is stored server-side (it also drives the e-mails) and
-// mirrored in a cookie by `i18n.js`. The button stays hidden while the instance
-// offers a single language.
-function monterLangue(btn) {
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (document.querySelector('.panneau-langue')) { fermerPanneauLangue(); return; }
-    const panneau = document.createElement('div');
-    panneau.className = 'panneau-langue';
-    const r = btn.getBoundingClientRect();
-    panneau.style.top = (r.bottom + 6) + 'px';
-    panneau.style.left = Math.max(8, Math.min(r.left, innerWidth - 168)) + 'px';
-    for (const code of ((window.i18n && window.i18n.langues) || [])) {
-      const b = document.createElement('button');
-      b.textContent = NOMS_LANGUES[code] || code;
-      if (window.i18n && code === window.i18n.langue) b.setAttribute('aria-current', 'true');
-      b.onclick = async () => {
-        fermerPanneauLangue();
-        try {
-          await fetch('/api/preferences', {
-            method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({langue: code}),
-          });
-        } catch (err) { /* the cookie is enough for this visit */ }
-        if (window.i18n) await window.i18n.choisir(code);
-      };
-      panneau.append(b);
-    }
-    document.body.append(panneau);
-  });
-  document.addEventListener('click', fermerPanneauLangue);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermerPanneauLangue(); });
-}
+window.nomLangue = (code) => NOMS_LANGUES[code] || code;
 
 // `o.page` is 'conv', 'messages' or 'config'; `o.titre` is the page name shown
 // after the logo; `o.accueil` replaces the plain link back to the list.
@@ -260,10 +216,10 @@ function entete(o) {
   }
   h.innerHTML = '<button id="home" class="home">' + LOGO_SVG + '<h1></h1></button>'
     + '<button id="nouveau" class="primary" style="padding:.35rem .7rem;font-size:.8rem">+ Nouveau sujet</button>'
-    + '<a id="messages" class="lien" href="/messages" title="Messages du S.A.V." aria-label="Messages">' + ICONE_ENV + '</a>'
-    + '<a id="config" class="lien" href="/config" title="Paramètres du S.A.V." aria-label="Paramètres">⚙</a>'
-    + '<button id="langue" class="lien" style="display:none" title="Langue" aria-label="Langue">'
-    + '<span class="globe" aria-hidden="true">' + ICONE_GLOBE + '</span></button>'
+    // The support inbox is none of a user's business — the page refuses them.
+    // Hidden until the identity says otherwise.
+    + '<a id="messages" class="lien" href="/messages" style="display:none" title="Messages du S.A.V." aria-label="Messages">' + ICONE_ENV + '</a>'
+    + '<a id="config" class="lien" href="/config" title="Réglages" aria-label="Réglages">⚙</a>'
     // Mobile back button: kept in the shared header because the list binds it,
     // and left hidden on the other pages — the logo already goes home.
     + '<button id="retour" class="lien" style="display:none">← Conversations</button>'
@@ -290,9 +246,6 @@ function entete(o) {
   const nouveau = h.querySelector('#nouveau');
   if (o.page !== 'conv') nouveau.addEventListener('click', () => { location.href = '/?nouveau=1'; });
 
-  const langue = h.querySelector('#langue');
-  monterLangue(langue);
-
   // The name and the language list both come from the same call; one fetch for
   // the three pages instead of a copy on each.
   fetch('/api/me', {cache: 'no-store'}).then((r) => r.ok ? r.json() : null).then((me) => {
@@ -302,6 +255,8 @@ function entete(o) {
       h.querySelector('#qui').textContent =
         (me.name || me.user) + (me.agent ? ' · S.A.V.' : '');
     }
-    if (Array.isArray(me.langues) && me.langues.length > 1) langue.style.display = '';
+    // The support inbox appears only for the support team. A user clicking it
+    // would land on a refusal: the icon has no meaning for them.
+    if (me.agent) h.querySelector('#messages').style.display = '';
   }).catch(() => {});
 }

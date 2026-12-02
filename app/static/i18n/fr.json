@@ -27,7 +27,6 @@
  "Bouée — messages du S.A.V.": "Bouée — messages du S.A.V.",
  "Bouée — messages à lire": "Bouée — messages à lire",
  "Bouée — notifications": "Bouée — notifications",
- "Bouée — paramètres du S.A.V.": "Bouée — paramètres du S.A.V.",
  "Boîtes visibles — rien de coché : toutes": "Boîtes visibles — rien de coché : toutes",
  "Cette issue est close. Si le problème revient, ouvrez un nouveau sujet.": "Cette issue est close. Si le problème revient, ouvrez un nouveau sujet.",
  "Cette page est réservée au S.A.V.": "Cette page est réservée au S.A.V.",
@@ -286,5 +285,15 @@
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre": "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre",
  "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre le passage automatique (toutes les 15 minutes). Utile après avoir changé le délai.": "Déclenchez tout de suite la clôture avec le délai enregistré, sans attendre le passage automatique (toutes les 15 minutes). Utile après avoir changé le délai.",
  "signé « Le S.A.V. », et peut répondre. Votre nom d'administrateur reste enregistré,": "signé « Le S.A.V. », et peut répondre. Votre nom d'administrateur reste enregistré,",
- "Écrivez votre message…": "Écrivez votre message…"
+ "Écrivez votre message…": "Écrivez votre message…",
+ "Bouée — réglages": "Bouée — réglages",
+ "Mes préférences": "Mes préférences",
+ "Ces réglages suivent votre compte, sur n'importe quel poste.": "Ces réglages suivent votre compte, sur n'importe quel poste.",
+ "Recevoir un mail quand le S.A.V. répond": "Recevoir un mail quand le S.A.V. répond",
+ "Un seul mail par série de réponses non lues, dans votre langue.": "Un seul mail par série de réponses non lues, dans votre langue.",
+ "Les mails sont désactivés par le S.A.V. : votre choix s'appliquera le jour où ils seront activés.": "Les mails sont désactivés par le S.A.V. : votre choix s'appliquera le jour où ils seront activés.",
+ "Accusé de réception à l'ouverture d'un cas": "Accusé de réception à l'ouverture d'un cas",
+ "Préférences enregistrées.": "Préférences enregistrées.",
+ "valeur attendue : oui, non, ou vide": "valeur attendue : oui, non, ou vide",
+ "aucune préférence à enregistrer": "aucune préférence à enregistrer"
 }

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr" data-titre="Bouée — paramètres du S.A.V.">
+<html lang="fr" data-titre="Bouée — réglages">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bouée — paramètres du S.A.V.</title>
+<title>Bouée — réglages</title>
 <style>
   :root{--bg:#1c1c1e;--card:#2c2c2e;--line:#3a3a3c;--text:#f5f5f7;--muted:#a1a1a6;--blue:#0a84ff;--input:#111}
   *{box-sizing:border-box}
@@ -110,7 +110,7 @@
 </main>
 <script>
 // Same header as the conversation list: language, messages, settings, name.
-entete({page: 'config', titre: 'Bouée', pageTitre: 'Paramètres'});
+entete({page: 'config', titre: 'Bouée', pageTitre: 'Réglages'});
 const $ = (s) => document.querySelector(s);
 // Same definition as in index.html: the template is translated, then its
 // variables are substituted. Needed where no text node exists (confirm, alert)
@@ -128,8 +128,85 @@ async function recharger() {
 // level (observed on 2026-11-27).
 let bilanImport = null;
 
+// --------------------------------------------------------------- preferences
+// One page for everyone: a plain user sees this block only, the support team
+// sees it above its own settings. The gear in the header leads here for both,
+// instead of a globe for the language and a refusal page for everything else.
+// `moi` lives at script level: `dessiner()` clears the zone on every save and
+// the block is rebuilt from these values.
+let moi = null;
+
+function dessinerPrefs() {
+  const zone = $('#zone');
+  const sec = document.createElement('section');
+  const t = document.createElement('h2'); t.textContent = 'Mes préférences';
+  const aide = document.createElement('p'); aide.className = 'aide';
+  aide.textContent = "Ces réglages suivent votre compte, sur n'importe quel poste.";
+
+  const labL = document.createElement('label'); labL.textContent = 'Langue';
+  const sel = document.createElement('select'); sel.id = 'pref_langue';
+  for (const code of ((moi && moi.langues) || [])) {
+    const o = document.createElement('option');
+    o.value = code; o.textContent = nomLangue(code);
+    if (moi && code === moi.langue) o.selected = true;
+    sel.append(o);
+  }
+
+  const bascM = document.createElement('div'); bascM.className = 'bascule';
+  const caseM = document.createElement('input'); caseM.type = 'checkbox'; caseM.id = 'pref_mail';
+  caseM.checked = !!moi && moi.mail === 'oui';
+  const labM = document.createElement('label'); labM.htmlFor = 'pref_mail';
+  labM.style.margin = '0'; labM.textContent = 'Recevoir un mail quand le S.A.V. répond';
+  bascM.append(caseM, labM);
+  // The box stays usable when the instance has mails off: the choice is kept
+  // for the day the support team turns them on. A disabled box would read as a
+  // bug rather than as a policy.
+  const aideM = document.createElement('p'); aideM.className = 'aide';
+  aideM.textContent = (moi && moi.mail_instance)
+    ? "Un seul mail par série de réponses non lues, dans votre langue."
+    : "Les mails sont désactivés par le S.A.V. : votre choix s'appliquera le jour où ils seront activés.";
+
+  const bascA = document.createElement('div'); bascA.className = 'bascule';
+  const caseA = document.createElement('input'); caseA.type = 'checkbox'; caseA.id = 'pref_accuse';
+  caseA.checked = !moi || moi.accuse !== 'non';
+  const labA = document.createElement('label'); labA.htmlFor = 'pref_accuse';
+  labA.style.margin = '0'; labA.textContent = "Accusé de réception à l'ouverture d'un cas";
+  bascA.append(caseA, labA);
+
+  const ligne = document.createElement('div'); ligne.className = 'ligne';
+  const btn = document.createElement('button'); btn.textContent = 'Enregistrer';
+  ligne.append(btn);
+  const msg = document.createElement('div'); msg.className = 'message';
+
+  sec.append(t, aide, labL, sel, bascM, aideM, bascA, ligne, msg);
+  zone.append(sec);
+
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const r = await api('/api/preferences', {method: 'POST', body: JSON.stringify({
+        langue: sel.value,
+        mail: caseM.checked ? 'oui' : 'non',
+        accuse: caseA.checked ? 'oui' : 'non',
+      })});
+      moi = Object.assign(moi || {}, r);
+      msg.textContent = 'Préférences enregistrées.'; msg.className = 'message ok';
+      // The interface follows at once: `i18n.js` repaints and poses the cookie
+      // the server reads on the next request.
+      if (window.i18n && window.i18n.choisir) await window.i18n.choisir(sel.value);
+    } catch (e) {
+      msg.textContent = e.message; msg.className = 'message err';
+    }
+    btn.disabled = false;
+  };
+}
+
 function dessiner(d) {
   const zone = $('#zone'); zone.textContent = '';
+  // Redrawn on every pass because `recharger()` empties the zone; an
+  // unsaved preference comes back to its stored value, which is the same
+  // rule as the settings below.
+  dessinerPrefs();
   const reg = Object.fromEntries(d.reglages.map(r => [r.cle, r]));
 
   // --- statistics
@@ -144,25 +221,6 @@ function dessiner(d) {
     box.append(b, sp); st.append(box);
   }
   s.append(h2, st);
-
-  // --- receipt
-  const sec = document.createElement('section');
-  const t = document.createElement('h2'); t.textContent = 'Accusé de réception';
-  const aide = document.createElement('p'); aide.className = 'aide';
-  aide.textContent = "Envoyé une seule fois, à l'ouverture du cas — jamais dans la suite de la discussion. " +
-    "Il est marqué « automatique » et ne compte pas comme une réponse du S.A.V.";
-  const bascule = document.createElement('div'); bascule.className = 'bascule';
-  const caseEl = document.createElement('input'); caseEl.type = 'checkbox'; caseEl.id = 'accuse_actif';
-  caseEl.checked = reg.accuse_actif.valeur === '1';
-  const lab = document.createElement('label'); lab.htmlFor = 'accuse_actif';
-  lab.style.margin = '0'; lab.textContent = "Envoyer l'accusé à l'ouverture d'un cas";
-  bascule.append(caseEl, lab);
-
-  const labD = document.createElement('label');
-  labD.textContent = "Délai avant apparition (secondes) — 0 = immédiat";
-  const nbD = document.createElement('input'); nbD.type = 'number'; nbD.id = 'accuse_delai_s';
-  nbD.min = 0; nbD.max = 300; nbD.value = (reg.accuse_delai_s || {valeur: '5'}).valeur;
-  sec.append(t, aide, bascule, labD, nbD);
 
   // --- closure
   const sec2 = document.createElement('section');
@@ -199,7 +257,7 @@ function dessiner(d) {
   // `modifie` no longer colours anything: it only warns, at
   // click time, that the displayed delay is not the one the server knows.
   let modifie = false;
-  for (const el of [caseEl, nbD, nb]) {
+  for (const el of [nb]) {
     el.addEventListener('input', () => { modifie = true; });
     el.addEventListener('change', () => { modifie = true; });
   }
@@ -452,7 +510,7 @@ function dessiner(d) {
   titreGroupe.textContent = 'Réglages — ne prennent effet qu\'après « Enregistrer »';
   const pied = document.createElement('div'); pied.className = 'groupe-pied';
   pied.append(btn, msg);
-  groupe.append(titreGroupe, sec, sec2, secMail, pied);
+  groupe.append(titreGroupe, sec2, secMail, pied);
 
   zone.append(s, groupe, secAction, secEtq);
 
@@ -460,8 +518,7 @@ function dessiner(d) {
     btn.disabled = true;
     try {
       const r = await api('/api/config', {method: 'POST', body: JSON.stringify({
-        accuse_actif: caseEl.checked,
-        accuse_delai_s: nbD.value, cloture_auto_jours: nb.value,
+        cloture_auto_jours: nb.value,
         mail_actif: mailActif.checked, mail_contenu: selCont.value,
         mail_quand: selQuand.value, mail_simulation: mailSim.checked,
         ...Object.fromEntries(Object.entries(champsTexte).map(([k, z]) => [k, z.value])),
@@ -657,12 +714,10 @@ function dessinerStats(stats) {
 
 (async () => {
   try {
-    const me = await api('/api/me');
-    if (!me.agent) {
+    moi = await api('/api/me');
+    if (!moi.agent) {                 // a plain user: preferences, nothing else
       $('#zone').textContent = '';
-      const d = document.createElement('div'); d.className = 'refus';
-      d.textContent = 'Cette page est réservée au S.A.V.';
-      $('#zone').append(d);
+      dessinerPrefs();
       return;
     }
     dessiner(await api('/api/config'));
