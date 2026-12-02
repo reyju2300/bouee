@@ -785,8 +785,7 @@ def notifier_sav(conv_id, message_id):
             # their `boxes` would match and they would receive the team's mail.
             for r in conn.execute("SELECT email, boxes FROM preferences"
                                   " WHERE mail='oui' AND email<>'' AND agent='1'").fetchall():
-                boites = {b.strip() for b in (r["boxes"] or "").split(",") if b.strip()}
-                if conv["box"] in boites and r["email"] not in dests:
+                if conv["box"] in _liste(r["boxes"]) and r["email"] not in dests:
                     dests.append(r["email"])
             if not dests:
                 return
@@ -1736,6 +1735,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "aucune préférence à enregistrer"})
         # Lecture-fusion-écriture : envoyer `mail` seul ne doit pas effacer la langue.
         with tx() as conn:
+            # La ligne est créée (ou complétée) ici, par le même chemin que /api/me.
+            _contact(conn, ident, self._boites_lues(ident))
             actuel = pref_user(conn, ident["user"])
             actuel.update(choix)
             conn.execute(
