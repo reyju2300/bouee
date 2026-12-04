@@ -2,26 +2,24 @@
 
 [English](README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Italiano**
 
-Un filo di supporto **privato** tra le persone e il team che le aiuta.
-Ognuno apre i propri casi, il team li vede tutti, nessuno vede il filo di un altro.
+Fili di supporto privati, ormeggiati sul tuo server.
+
+Un nucleo familiare, un'associazione, un circolo o un piccolo equipaggio: ognuno chiama aiuto nel
+proprio filo, e chi risponde vede tutti i naufraghi in un colpo d'occhio. Un container, un file,
+nessuna dipendenza — la boa resta ormeggiata da te.
 
 **Un solo container. Zero dipendenze. 26 MB di memoria.**
 
-Pensato per le piccole organizzazioni che non vogliono installare una suite da call center per
-rispondere a cinquanta persone: un'associazione, una piccola impresa, un collettivo, un condominio,
-un homelab condiviso con famiglia e amici.
-
-
 ---
 
-## Il problema che evita
+## Cosa sostituisce
 
-Gli strumenti di ticketing affermati — osTicket, Zammad, FreeScout, GLPI — sono progettati per i
-call center. Due persone che rispondono a cinquanta soci finiscono per mantenere un server web, un
-server di database, spesso più container, gigabyte di memoria e aggiornamenti da sorvegliare.
+osTicket, Zammad, FreeScout e GLPI sono transatlantici: un server web, un server di database,
+spesso più container, gigabyte di memoria e una rotta da tenere — per ripescare una trentina di persone
+in due. Bouée è una motovedetta di soccorso: non trasporta il carico, ripesca.
 
-Bouée parte dall'altro capo: **chi risponde non ha bisogno di uno strumento di gestione
-patrimoniale, ha bisogno di vedere le richieste e rispondere.**
+In concreto: **chi risponde non ha bisogno di uno strumento di gestione patrimoniale, ha bisogno
+di vedere le richieste e rispondere.**
 
 ## Cosa lo distingue
 
@@ -29,6 +27,9 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
   server di database, nessuna cache, nessuna coda di messaggi. Un'immagine e un file di database.
 - **Una separazione che non è cosmetica.** Tenere separati i fili non è una regola di visualizzazione:
   è una clausola SQL. Chi indovina un URL non legge nulla di più.
+- **Paratie stagne.** Ogni casella è uno sportello legato a un gruppo della tua directory: il
+  supporto di un servizio vede solo le sue caselle, gli altri non leggono nulla. Chi apre un caso
+  sceglie la casella.
 - **L'identità viene da altrove.** Bouée non gestisce né password, né sessione, né registrazione:
   legge le intestazioni impostate dal tuo proxy di autenticazione (Authelia, authentik,
   oauth2-proxy, Keycloak). Nessuna rubrica in più da mantenere.
@@ -39,8 +40,11 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
   sua in Impostazioni, e riceve la posta in quella lingua.
 - **Ognuno decide cosa riceve.** La propria lingua, se le mail del team arrivano, e se l'apertura di
   un caso invia una conferma. Vuoto significa «come decide l'istanza».
-- **Si innesta in ciò che già usi**: viste incorporabili per una dashboard, esportatore Prometheus
-  opzionale, API a token per un agente.
+- **Si innesta in ciò che già usi**: viste incorporabili per una dashboard, API a token per un
+  agente.
+- **Un cannocchiale, se lo vuoi.** Un esportatore Prometheus opzionale pubblica dodici metriche —
+  fili aperti, casi senza risposta, l'attesa più lunga, mail tracciate — leggendo una copia del
+  database: non parla con l'applicazione e non apre porte.
 
 ## In cifre (misurato, non stimato)
 
@@ -48,7 +52,7 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 |---|---|
 | Codice del servizio | 2 985 righe, un file, commentato |
 | Memoria a riposo | **26 MB** |
-| Database vuoto | **108 KB**, un solo file SQLite |
+| 10 000 messaggi | **2,5 MB**, circa 250 byte per messaggio, foto escluse (misurato il 2026-12-04) |
 | Dipendenze Python | **0** (12 import, tutti dalla libreria standard) |
 | Lingue | 4 (FR, DE, IT, EN) |
 | Asserzioni di test | **578** |
@@ -82,7 +86,7 @@ patrimoniale, ha bisogno di vedere le richieste e rispondere.**
 - container con filesystem **in sola lettura**, uid non privilegiato, nessuna porta pubblicata
 - backup cifrato a caldo e script di **ripristino verificato** (integrità, schema e conteggi
   controllati prima di installare)
-- esportatore Prometheus opzionale, sette metriche utili
+- esportatore Prometheus opzionale, dodici metriche utili
 - API a token per collegare un agente (n8n, script, modello): ogni token porta le sue caselle, le
   sue etichette e il suo diritto di chiudere — mai di più
 - **un agente lo dice.** Le sue risposte portano un contrassegno «agente IA» permanente, e un avviso
@@ -100,12 +104,12 @@ Meglio dirlo prima di installarlo:
   prodotto autonomo
 - **niente posta in entrata**: un caso non nasce scrivendo a un indirizzo; le mail escono, non
   entrano
-- **niente SLA, niente pianificazione, niente team multipli**: un'istanza, un team
+- **niente multi-tenant, niente SLA, niente pianificazione**: un'istanza, un'organizzazione
 - **niente alta disponibilità**: un processo, un database su file. Una scelta, non una dimenticanza
 - **il database è in chiaro sul disco**: sono i backup a essere cifrati
 - **niente app mobile**: il web, responsive
 
-Volume: comodo da qualche decina a qualche centinaio di persone e un team di risposta da una a
+Volume: comodo per qualche decina di persone, cento al massimo, e un team di risposta da una a
 cinque persone. Non è un call center — per quello, usa Zammad.
 
 ## Avvio rapido

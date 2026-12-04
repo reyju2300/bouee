@@ -422,12 +422,17 @@ L'exporteur écoute sur le port **9101**, en texte Prometheus, à l'adresse
 `data/bouee.db` **en lecture seule** (il en copie le fichier, il n'y écrit
 jamais), et aucun port n'est publié sur l'hôte.
 
-Métriques utiles, toutes préfixées `bouee_` : `conversations_total`,
-`unanswered_threads`, `messages_total`, `messages_last_hour`,
-`oldest_unanswered_seconds` (l'ancienneté de l'attente la plus longue),
-`messages_by_topic`, `database_bytes`. Plus une jauge à part, `bouee_exporter_up`,
-qui vaut 0 quand l'exporteur ne parvient plus à lire la base : c'est elle qui
-distingue « Bouée muette » de « exporteur muet », que `up == 0` ne verrait pas.
+Métriques utiles, toutes préfixées `bouee_` : `threads_total` (fils ouverts),
+`conversations_total{box,status}`, `unanswered_threads`, `oldest_unanswered_seconds`
+(l'ancienneté de l'attente la plus longue), `messages_total{role}`,
+`messages_auto_total` (accusés d'ouverture et clôtures automatiques — ce que
+`role="sav"` compte sans le dire), `messages_last_hour`, `messages_by_topic`,
+`notifications_total{mode}` (mails tracés, `reel` ou `simulation`),
+`last_notification_seconds` (âge du dernier mail tracé ; la série est **absente**
+quand aucun mail n'a jamais été tracé), `database_bytes`. Plus une jauge à part,
+`bouee_exporter_up`, qui vaut 0 quand l'exporteur ne parvient plus à lire la base :
+c'est elle qui distingue « Bouée muette » de « exporteur muet », que `up == 0`
+ne verrait pas.
 
 Exemple de saisie Prometheus :
 

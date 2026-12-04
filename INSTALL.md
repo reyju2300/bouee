@@ -407,11 +407,15 @@ The exporter listens on port **9101**, in Prometheus text format, at
 `bouee-exporter:9101/metrics`. It does not talk to the application: it reads `data/bouee.db`
 **read-only** (it copies the file, it never writes to it), and no port is published on the host.
 
-Useful metrics, all prefixed `bouee_`: `conversations_total`, `unanswered_threads`, `messages_total`,
-`messages_last_hour`, `oldest_unanswered_seconds` (age of the longest wait), `messages_by_topic`,
-`database_bytes`. Plus a separate gauge, `bouee_exporter_up`, which is 0 when the exporter can no
-longer read the database: that is what distinguishes "Bouée is mute" from "the exporter is mute",
-which `up == 0` would not see.
+Useful metrics, all prefixed `bouee_`: `threads_total` (open cases),
+`conversations_total{box,status}`, `unanswered_threads`, `oldest_unanswered_seconds` (age of the
+longest wait), `messages_total{role}`, `messages_auto_total` (opening acknowledgements and
+automatic closures — what `role="sav"` counts without saying so), `messages_last_hour`,
+`messages_by_topic`, `notifications_total{mode}` (mails traced, `reel` or `simulation`),
+`last_notification_seconds` (age of the last traced mail; the series is **absent** when no mail has
+ever been traced), `database_bytes`. Plus a separate gauge, `bouee_exporter_up`, which is 0 when the
+exporter can no longer read the database: that is what distinguishes "Bouée is mute" from "the
+exporter is mute", which `up == 0` would not see.
 
 Example Prometheus scrape config:
 

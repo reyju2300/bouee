@@ -414,11 +414,15 @@ L'esportatore ascolta sulla porta **9101**, in testo Prometheus, all'indirizzo
 `bouee-exporter:9101/metrics`. Non parla all'applicazione: legge `data/bouee.db` **in sola lettura**
 (ne copia il file, non vi scrive mai), e nessuna porta è pubblicata sull'host.
 
-Metriche utili, tutte con prefisso `bouee_`: `conversations_total`, `unanswered_threads`,
-`messages_total`, `messages_last_hour`, `oldest_unanswered_seconds` (l'anzianità dell'attesa più
-lunga), `messages_by_topic`, `database_bytes`. Più un indicatore separato, `bouee_exporter_up`, che vale
-0 quando l'esportatore non riesce più a leggere il database: è quello che distingue «Bouée muta» da
-«esportatore muto», che `up == 0` non vedrebbe.
+Metriche utili, tutte con prefisso `bouee_`: `threads_total` (fili aperti),
+`conversations_total{box,status}`, `unanswered_threads`, `oldest_unanswered_seconds` (l'anzianità
+dell'attesa più lunga), `messages_total{role}`, `messages_auto_total` (conferme di apertura e
+chiusure automatiche — ciò che `role="sav"` conta senza dirlo), `messages_last_hour`,
+`messages_by_topic`, `notifications_total{mode}` (mail tracciate, `reel` o `simulation`),
+`last_notification_seconds` (età dell'ultima mail tracciata; la serie è **assente** quando nessuna
+mail è mai stata tracciata), `database_bytes`. Più un indicatore separato, `bouee_exporter_up`, che
+vale 0 quando l'esportatore non riesce più a leggere il database: è quello che distingue «Bouée
+muta» da «esportatore muto», che `up == 0` non vedrebbe.
 
 Esempio di configurazione Prometheus:
 

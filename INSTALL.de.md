@@ -418,11 +418,15 @@ Der Exporter hört auf Port **9101**, im Prometheus-Textformat, unter
 **schreibgeschützt** (er kopiert die Datei, er schreibt nie hinein), und auf dem Host wird kein Port
 veröffentlicht.
 
-Nützliche Metriken, alle mit Präfix `bouee_`: `conversations_total`, `unanswered_threads`,
-`messages_total`, `messages_last_hour`, `oldest_unanswered_seconds` (Alter der längsten Wartezeit),
-`messages_by_topic`, `database_bytes`. Dazu eine eigene Anzeige, `bouee_exporter_up`, die 0 ist, wenn
-der Exporter die Datenbank nicht mehr lesen kann: sie unterscheidet „Bouée stumm" von „Exporter
-stumm", was `up == 0` nicht sehen würde.
+Nützliche Metriken, alle mit Präfix `bouee_`: `threads_total` (offene Fäden),
+`conversations_total{box,status}`, `unanswered_threads`, `oldest_unanswered_seconds` (Alter der
+längsten Wartezeit), `messages_total{role}`, `messages_auto_total` (Eröffnungsbestätigungen und
+automatische Abschlüsse — was `role="sav"` mitzählt, ohne es zu sagen), `messages_last_hour`,
+`messages_by_topic`, `notifications_total{mode}` (protokollierte Mails, `reel` oder `simulation`),
+`last_notification_seconds` (Alter der letzten protokollierten Mail; die Serie **fehlt**, wenn noch
+nie eine Mail protokolliert wurde), `database_bytes`. Dazu eine eigene Anzeige,
+`bouee_exporter_up`, die 0 ist, wenn der Exporter die Datenbank nicht mehr lesen kann: sie
+unterscheidet „Bouée stumm" von „Exporter stumm", was `up == 0` nicht sehen würde.
 
 Beispiel einer Prometheus-Konfiguration:
 

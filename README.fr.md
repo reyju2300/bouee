@@ -2,37 +2,38 @@
 
 [English](README.md) · **Français** · [Deutsch](README.de.md) · [Italiano](README.it.md)
 
+Des fils de support privés, amarrés chez toi.
 
-Un fil de support **privé** entre des personnes et l'équipe qui les aide.
-Chacun ouvre ses sujets, l'équipe les voit tous, personne ne voit le fil d'un autre.
+Un foyer, une association, un club ou un petit équipage : chacun appelle à l'aide dans son
+propre fil de discussion, et celui qui répond voit les naufragés d'un seul coup d'œil. Un
+conteneur, un fichier, aucune dépendance — la bouée reste amarrée chez toi.
 
 **Un seul conteneur. Zéro dépendance. 26 Mo de mémoire.**
 
-Fait pour les petites structures qui n'ont pas envie d'installer un centre d'appel pour
-répondre à cinquante personnes : une association, une TPE, un collectif, une copropriété,
-un homelab partagé avec la famille et les amis.
-
 ---
 
-## Le problème qu'il évite
+## Ce qu'elle remplace
 
-Les outils de ticketing établis — osTicket, Zammad, FreeScout, GLPI — sont conçus pour des
-centres d'appel. Pour deux personnes qui répondent à cinquante adhérents, ils demandent un
-serveur web, une base de données serveur, souvent plusieurs conteneurs, des gigaoctets de
-mémoire et une mise à jour à surveiller.
+osTicket, Zammad, FreeScout et GLPI sont des paquebots : un serveur web, un serveur de base de
+données, plusieurs conteneurs, des gigaoctets de mémoire et une route à tenir — pour repêcher
+une trentaine de personnes à deux. Bouée est une vedette de sauvetage : elle ne transporte pas la
+cargaison, elle repêche.
 
-Bouée part de l'autre bout : **la personne qui répond n'a pas besoin d'un outil de gestion de
-parc, elle a besoin de voir les demandes et d'y répondre.**
+Concrètement : **la personne qui répond n'a pas besoin d'un outil de gestion de parc, elle a
+besoin de voir les demandes et d'y répondre.**
 
-## Ce qui le distingue
+## Ce qui la distingue
 
 - **Aucune dépendance à installer.** Bibliothèque standard Python seule : pas de `pip`, pas de
   `npm`, pas de base serveur, pas de cache, pas de file de messages. Une image et un fichier
   de base de données.
 - **Un cloisonnement qui n'est pas décoratif.** Séparer les fils n'est pas une règle
   d'affichage : c'est une clause SQL. Un utilisateur qui devine une URL ne lit rien de plus.
+- **Des cloisons étanches.** Chaque boîte est un guichet rattaché à un groupe de ton annuaire :
+  le support d'un service ne voit que ses boîtes, les autres ne lisent rien. Un utilisateur, lui,
+  ouvre son cas dans la boîte qu'il choisit.
 - **L'identité vient d'ailleurs.** Bouée ne gère ni mot de passe, ni session, ni inscription :
-  il lit les en-têtes posés par ton proxy d'authentification (Authelia, authentik,
+  elle lit les en-têtes posés par ton proxy d'authentification (Authelia, authentik,
   oauth2-proxy, Keycloak). Tu n'as pas un annuaire de plus à tenir.
 - **Une base, plus les photos.** `bouee.db`. Elle se sauvegarde à chaud, sans arrêter le service,
   et se chiffre avec `age` — clé publique sur le serveur, clé privée nulle part sur le serveur. Les
@@ -41,8 +42,11 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
   personne choisit la sienne dans Réglages, et reçoit ses mails dans cette langue.
 - **Chacun décide de ce qui lui parvient.** Sa langue, si les mails de l'équipe arrivent, et si
   l'ouverture d'un cas lui envoie un accusé. Vide veut dire « comme l'instance décide ».
-- **Il se branche dans ce que tu as déjà** : vues embarquables pour un tableau de bord,
-  exporteur Prometheus optionnel, API à jeton pour un agent.
+- **Elle se branche dans ce que tu as déjà** : vues embarquables pour un tableau de bord, API à
+  jeton pour un agent.
+- **La longue-vue, si tu en veux une.** Un exporteur Prometheus facultatif publie douze métriques
+  — fils ouverts, cas sans réponse, attente du plus ancien, mails tracés — en lisant une copie de
+  la base : il ne parle pas à l'application et n'ouvre aucun port.
 
 ## En chiffres (mesuré, pas estimé)
 
@@ -50,7 +54,7 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 |---|---|
 | Code de service | 2 985 lignes, un fichier, commenté |
 | Mémoire au repos | **26 Mo** |
-| Base vide | **108 Ko**, un fichier SQLite |
+| 10 000 messages | **2,5 Mo**, soit ≈ 250 octets par message, photos exclues (mesuré le 2026-12-04) |
 | Dépendances Python | **0** (12 imports, tous dans la bibliothèque standard) |
 | Langues | 4 (FR, DE, IT, EN) |
 | Assertions de test | **578** |
@@ -84,7 +88,7 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
 - conteneur en système de fichiers **lecture seule**, uid non privilégié, aucun port publié
 - sauvegarde chiffrée à chaud + script de **restauration vérifiée** (il contrôle l'intégrité,
   le schéma et les comptes avant d'installer)
-- exporteur Prometheus optionnel, sept métriques utiles
+- exporteur Prometheus optionnel, douze métriques utiles
 - API à jeton pour brancher un agent (n8n, script, modèle) : chaque jeton porte ses boîtes,
   ses étiquettes et son droit de clore — jamais plus
 - **un agent le dit.** Ses réponses portent une pastille « agent IA » permanente, et une mention à
@@ -92,7 +96,7 @@ parc, elle a besoin de voir les demandes et d'y répondre.**
   texte : l'agent ne peut pas les retirer
 - migration de schéma automatique au démarrage
 
-## Ce qu'il ne fait pas
+## Ce qu'elle ne fait pas
 
 Autant le dire avant que tu l'installes :
 
@@ -102,13 +106,13 @@ Autant le dire avant que tu l'installes :
   brique et non un produit autonome
 - **pas de mail entrant** : on ne crée pas un cas en écrivant à une adresse ; les mails partent,
   ils n'arrivent pas
-- **pas de SLA, pas de planification, pas d'équipes multiples** : une instance, une équipe
+- **pas de multi-tenant, pas de SLA, pas de planification** : une instance, une organisation
 - **pas de haute disponibilité** : un processus, une base fichier. C'est un choix, pas un oubli
 - **la base est en clair sur le disque** : ce sont les sauvegardes qui sont chiffrées
 - **pas d'application mobile** : le web, en responsive
 
-Volumétrie : à l'aise pour quelques dizaines à quelques centaines de personnes et une équipe de
-réponse de une à cinq personnes. Ce n'est pas un centre d'appel — pour ça, prends Zammad.
+Volumétrie : à l'aise pour quelques dizaines de personnes, une centaine au plus, et une équipe
+de réponse de une à cinq personnes. Ce n'est pas un centre d'appel — pour ça, prends Zammad.
 
 ## Démarrage rapide
 

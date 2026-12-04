@@ -63,6 +63,14 @@ def lire():
             ouvertes = sum(r["n"] for r in par_etat if r["status"] == "open")
             par_role = {r["role"]: r["n"] for r in con.execute(
                 "SELECT role, COUNT(*) AS n FROM messages GROUP BY role").fetchall()}
+            # `auto=1` = accusé d'ouverture et clôture automatique : deux messages
+            # écrits par le service, pas par un humain. Sans ce compteur, la série
+            # `role="sav"` gonfle l'activité de l'équipe d'autant.
+            automatiques = con.execute(
+                "SELECT COUNT(*) FROM messages WHERE auto=1").fetchone()[0]
+            mails = con.execute(
+                "SELECT mode, COUNT(*) AS n, MAX(sent_at) AS dernier"
+                "  FROM notifications GROUP BY mode").fetchall()
             par_etiquette = {r["topic"] or "": r["n"] for r in con.execute(
                 "SELECT topic, COUNT(*) AS n FROM messages GROUP BY topic").fetchall()}
             derniere_heure = con.execute(
@@ -83,6 +91,9 @@ def lire():
         "user": par_role.get("user", 0),
         "sav": par_role.get("sav", 0),
         "agent": par_role.get("agent", 0),
+        "automatiques": automatiques,
+        "mails": [dict(r) for r in mails],
+        "dernier_mail": max((r["dernier"] or 0 for r in mails), default=0),
         "etiquettes": par_etiquette,
         "derniere_heure": derniere_heure,
         "non_repondus": len(non_repondus),
@@ -128,6 +139,23 @@ def rendre(m, erreur=None):
         "# HELP bouee_oldest_unanswered_seconds Wait time of the oldest unanswered conversation",
         "# TYPE bouee_oldest_unanswered_seconds gauge",
         f"bouee_oldest_unanswered_seconds {m.get('attente', 0)}",
+        "# HELP bouee_messages_auto_total Automatic messages: opening acknowledgement, automatic closure",
+        "# TYPE bouee_messages_auto_total gauge",
+        f"bouee_messages_auto_total {m.get('automatiques', 0)}",
+        "# HELP bouee_notifications_total Mail notifications recorded, per mode (simulation or real)",
+        "# TYPE bouee_notifications_total gauge",
+    ]
+    for r in m.get("mails", []):
+        lignes.append(f'bouee_notifications_total{{mode="{_label(r["mode"])}"}} {r["n"]}')
+    lignes += [
+        "# HELP bouee_last_notification_seconds Age of the most recent recorded notification",
+        "# TYPE bouee_last_notification_seconds gauge",
+    ]
+    # Aucune ligne quand aucun mail n'a jamais été tracé : la série est absente,
+    # ce qui vaut mieux qu'un zéro qui se lirait « à l'instant ».
+    if m.get("dernier_mail"):
+        lignes.append(f"bouee_last_notification_seconds {int(time.time()) - m['dernier_mail']}")
+    lignes += [
         "# HELP bouee_database_bytes Database file size",
         "# TYPE bouee_database_bytes gauge",
         f"bouee_database_bytes {m.get('taille', 0)}",

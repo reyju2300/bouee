@@ -2,27 +2,25 @@
 
 [English](README.md) · [Français](README.fr.md) · **Deutsch** · [Italiano](README.it.md)
 
-Ein **privater** Support-Faden zwischen Menschen und dem Team, das ihnen hilft.
-Jede Person eröffnet ihre eigenen Fälle, das Team sieht alle, niemand sieht den Faden eines anderen.
+Private Support-Fäden, vertäut auf deinem eigenen Server.
+
+Ein Haushalt, ein Verein, ein Club oder eine kleine Crew: jede Person ruft in ihrem eigenen
+Faden um Hilfe, und wer antwortet, sieht alle Schiffbrüchigen auf einen Blick. Ein Container,
+eine Datei, keine Abhängigkeiten — die Boje bleibt bei dir vor Anker.
 
 **Ein Container. Keine Abhängigkeiten. 26 MB Arbeitsspeicher.**
 
-Gedacht für kleine Organisationen, die keine Callcenter-Suite installieren wollen, um fünfzig
-Menschen zu antworten: ein Verein, ein Kleinbetrieb, ein Kollektiv, eine Eigentümergemeinschaft,
-ein geteiltes Homelab mit Familie und Freunden.
-
-
 ---
 
-## Das Problem, das es vermeidet
+## Was es ersetzt
 
-Etablierte Ticket-Systeme — osTicket, Zammad, FreeScout, GLPI — sind für Callcenter gebaut. Zwei
-Personen, die fünfzig Mitgliedern antworten, halten am Ende einen Webserver, einen
-Datenbank-Server, oft mehrere Container, mehrere Gigabyte Arbeitsspeicher und regelmäßige Updates
-am Laufen.
+osTicket, Zammad, FreeScout und GLPI sind Ozeandampfer: ein Webserver, ein Datenbank-Server,
+mehrere Container, Gigabyte an Arbeitsspeicher und ein Kurs, den man halten muss — um dreißig
+Personen zu zweit aus dem Wasser zu holen. Bouée ist ein Rettungsboot: es lädt keine Fracht, es
+fischt Menschen heraus.
 
-Bouée setzt am anderen Ende an: **Wer antwortet, braucht kein Asset-Management-Werkzeug, sondern
-muss die Anfragen sehen und beantworten können.**
+Konkret: **Wer antwortet, braucht kein Asset-Management-Werkzeug, sondern muss die Anfragen sehen
+und beantworten können.**
 
 ## Was es unterscheidet
 
@@ -30,6 +28,9 @@ muss die Anfragen sehen und beantworten können.**
   Datenbank-Server, kein Cache, keine Message-Queue. Ein Image und eine Datenbankdatei.
 - **Trennung, die nicht kosmetisch ist.** Fäden getrennt zu halten ist keine Anzeigeregel, sondern
   eine SQL-Klausel. Wer eine URL errät, liest nichts mehr.
+- **Wasserdichte Schotten.** Jede Box ist ein Schalter, der an eine Gruppe in deinem Verzeichnis
+  gebunden ist: der Support eines Dienstes sieht nur seine Boxen, alle anderen lesen nichts. Wer
+  ein Anliegen hat, wählt seine Box selbst.
 - **Die Identität kommt von anderswo.** Bouée verwaltet weder Passwort noch Sitzung noch
   Registrierung: es liest die Kopfzeilen, die dein Authentifizierungs-Proxy setzt (Authelia,
   authentik, oauth2-proxy, Keycloak). Kein zusätzliches Verzeichnis zu pflegen.
@@ -41,8 +42,11 @@ muss die Anfragen sehen und beantworten können.**
   Person wählt ihre in den Einstellungen, und erhält Post in dieser Sprache.
 - **Jede Person entscheidet, was sie erreicht.** Ihre Sprache, ob die Mails des Teams ankommen und
   ob die Eröffnung eines Falls eine Bestätigung auslöst. Leer heißt „wie die Instanz entscheidet".
-- **Es dockt an, was du schon betreibst**: einbettbare Ansichten für ein Dashboard, optionaler
-  Prometheus-Exporter, Token-API für einen Agenten.
+- **Es dockt an, was du schon betreibst**: einbettbare Ansichten für ein Dashboard, Token-API für
+  einen Agenten.
+- **Ein Fernrohr, wenn du eins willst.** Ein optionaler Prometheus-Exporter veröffentlicht zwölf
+  Metriken — offene Fäden, unbeantwortete Fälle, die längste Wartezeit, protokollierte Mails —
+  aus einer Kopie der Datenbank: er spricht nie mit der Anwendung und öffnet keinen Port.
 
 ## In Zahlen (gemessen, nicht geschätzt)
 
@@ -50,7 +54,7 @@ muss die Anfragen sehen und beantworten können.**
 |---|---|
 | Dienstcode | 2 985 Zeilen, eine Datei, kommentiert |
 | Arbeitsspeicher im Ruhezustand | **26 MB** |
-| Leere Datenbank | **108 KB**, eine SQLite-Datei |
+| 10 000 Nachrichten | **2,5 MB**, rund 250 Byte pro Nachricht, ohne Fotos (gemessen am 2026-12-04) |
 | Python-Abhängigkeiten | **0** (12 Importe, alle Standardbibliothek) |
 | Sprachen | 4 (FR, DE, IT, EN) |
 | Test-Zusicherungen | **578** |
@@ -85,7 +89,7 @@ muss die Anfragen sehen und beantworten können.**
 - Container mit **schreibgeschütztem** Dateisystem, unprivilegierter uid, kein veröffentlichter Port
 - verschlüsselte Sicherung im laufenden Betrieb plus Skript zur **geprüften Wiederherstellung**
   (Integrität, Schema und Zeilenzahlen werden vor dem Einspielen kontrolliert)
-- optionaler Prometheus-Exporter, sieben nützliche Metriken
+- optionaler Prometheus-Exporter, zwölf nützliche Metriken
 - Token-API, um einen Agenten anzubinden (n8n, Skript, Modell): jedes Token trägt seine Postfächer,
   seine Etiketten und sein Schließrecht — nie mehr
 - **ein Agent sagt es.** Seine Antworten tragen dauerhaft eine Marke „KI-Agent", und ein Hinweis an
@@ -103,13 +107,13 @@ Lieber vor der Installation gesagt:
   Baustein, kein eigenständiges Produkt
 - **keine eingehende Mail**: ein Fall entsteht nicht durch Schreiben an eine Adresse; Mails gehen
   hinaus, sie kommen nicht herein
-- **kein SLA, keine Planung, keine mehreren Teams**: eine Instanz, ein Team
+- **kein Multi-Tenant, kein SLA, keine Planung**: eine Instanz, eine Organisation
 - **keine Hochverfügbarkeit**: ein Prozess, eine dateibasierte Datenbank. Eine Entscheidung, kein
   Versehen
 - **die Datenbank liegt unverschlüsselt auf der Platte**: verschlüsselt werden die Sicherungen
 - **keine mobile App**: das Web, responsiv
 
-Volumen: bequem für einige Dutzend bis einige Hundert Personen und ein Support-Team von einer bis
+Volumen: bequem für einige Dutzend Personen, höchstens hundert, und ein Support-Team von einer bis
 fünf Personen. Es ist kein Callcenter — dafür nimm Zammad.
 
 ## Schnellstart
