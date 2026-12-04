@@ -7,7 +7,7 @@ have to be one.
 Migrations run by themselves at start-up: installing a new version over the old database is the
 normal upgrade path, and no manual step is involved.
 
-## 1.15.0 — unreleased
+## 1.15.0 — 2026-12-04
 
 Per-person preferences, and the support team can be summoned by mail. Schema **v9**.
 
@@ -21,6 +21,9 @@ Per-person preferences, and the support team can be summoned by mail. Schema **v
   waiting does not summon you for your own reply.
 - **The AI mention.** An agent's replies carry a permanent "AI agent" badge, plus a notice on its
   first reply. Both are drawn from the role stored in the database, never from the text.
+- **Three more metrics.** The Prometheus exporter publishes `messages_auto_total` (opening
+  acknowledgements and automatic closures, which `role="sav"` counted without saying so),
+  `notifications_total{mode}` and `last_notification_seconds` — twelve metrics in all.
 
 **Changed**
 - Language choice moved from the header panel to Settings: one icon fewer, one place for everything.
