@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bouée — self-hosted support thread</title>
-<meta name="description" content="A self-hosted support thread for your household or your small team. One Python file, one SQLite file, no dependencies.">
+<title>Bouée — private support threads, moored on your own server</title>
+<meta name="description" content="A private thread per person, one list for whoever answers. Self-hosted, one container, one SQLite file, no dependencies, four languages.">
 <!-- Open Graph / aperçus de lien (Discord, Reddit, Matrix, X) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bouée">
-<meta property="og:title" content="Bouée — self-hosted support thread">
-<meta property="og:description" content="A self-hosted support thread for your household or your small team. One Python file, one SQLite file, no dependencies.">
+<meta property="og:title" content="Bouée — private support threads, moored on your own server">
+<meta property="og:description" content="A private thread per person, one list for whoever answers. Self-hosted, one container, one SQLite file, no dependencies, four languages.">
 <meta property="og:url" content="https://reyju2300.github.io/bouee/">
 <meta property="og:image" content="https://reyju2300.github.io/bouee/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bouée — a self-hosted support thread">
+<meta property="og:image:alt" content="Bouée — private support threads, moored on your own server">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Bouée — self-hosted support thread">
-<meta name="twitter:description" content="One Python file, one SQLite file, no dependencies.">
+<meta name="twitter:title" content="Bouée — private support threads, moored on your own server">
+<meta name="twitter:description" content="A private thread per person, one list for whoever answers.">
 <meta name="twitter:image" content="https://reyju2300.github.io/bouee/og.png">
 <link rel="canonical" href="https://reyju2300.github.io/bouee/">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Bouée","applicationCategory":"BusinessApplication","operatingSystem":"Linux (Docker)","description":"A private support thread between people and the small team helping them. One Python file, one SQLite file, no dependencies.","url":"https://reyju2300.github.io/bouee/","codeRepository":"https://github.com/reyju2300/bouee","license":"https://spdx.org/licenses/MIT.html","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Bouée","applicationCategory":"BusinessApplication","operatingSystem":"Linux (Docker)","description":"A private support thread between people and the small team helping them. Self-hosted, one container, one SQLite file, no dependencies.","url":"https://reyju2300.github.io/bouee/","codeRepository":"https://github.com/reyju2300/bouee","license":"https://spdx.org/licenses/MIT.html","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%9F%3C/text%3E%3C/svg%3E">
 <style>
@@ -71,9 +71,13 @@
   .film { margin-bottom: 56px; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .09em;
        color: var(--muted); font-weight: 600; margin: 0 0 20px; }
+  .intro { color: var(--muted); margin: 0 0 32px; max-width: 62ch; }
   .points { display: grid; gap: 24px; margin-bottom: 56px; }
   .point h3 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
   .point p { margin: 0; color: var(--muted); }
+  ul.limites { margin: 0 0 20px; padding-left: 1.15em; color: var(--muted); max-width: 62ch; }
+  ul.limites li { margin-bottom: 8px; }
+  p.fin-limites { color: var(--muted); margin: 0 0 56px; max-width: 62ch; }
   .galerie { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 56px; }
   .galerie figure { margin: 0; }
   .galerie a { display: block; }
@@ -84,6 +88,7 @@
   pre {
     background: var(--card); border: 1px solid var(--border); border-radius: 10px;
     padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.55; margin: 0 0 56px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
   }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .chiffres { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 56px; }
@@ -105,12 +110,12 @@
     </div>
   </header>
 
-  <h1 data-en="A support thread that stays on your server"
-      data-fr="Un fil de support qui reste sur votre serveur">A support thread that stays on your server</h1>
+  <h1 data-en="Private support threads, moored on your own server"
+      data-fr="Des fils de support privés, amarrés chez vous">Private support threads, moored on your own server</h1>
 
   <p class="lede"
-     data-en="One Python file, one SQLite file, no dependencies. Bouée gives every person in a household or a small team a private thread with whoever handles support — and gives that person one list."
-     data-fr="Un fichier Python, un fichier SQLite, aucune dépendance. Bouée donne à chaque personne d'un foyer ou d'une petite équipe un fil privé avec celui qui assure le support — et à celui-ci une seule liste.">One Python file, one SQLite file, no dependencies. Bouée gives every person in a household or a small team a private thread with whoever handles support — and gives that person one list.</p>
+     data-en="A household, an association, a club or a small crew: each person calls for help in their own thread, and whoever answers sees the castaways at a glance. One container, one file, no dependencies — the buoy stays moored at your place."
+     data-fr="Un foyer, une association, un club ou un petit équipage&#8239;: chacun appelle à l'aide dans son propre fil de discussion, et celui qui répond voit les naufragés d'un seul coup d'œil. Un conteneur, un fichier, aucune dépendance — la bouée reste amarrée chez vous.">A household, an association, a club or a small crew: each person calls for help in their own thread, and whoever answers sees the castaways at a glance. One container, one file, no dependencies — the buoy stays moored at your place.</p>
 
   <div class="actions">
     <a class="btn primary" href="https://github.com/reyju2300/bouee"
@@ -125,40 +130,63 @@
       <source src="bouee-demo.mp4" type="video/mp4">
     </video>
     <figcaption
-      data-en="23 seconds: answering a case, then opening one with a photo."
-      data-fr="23 secondes : répondre à un cas, puis en ouvrir un avec une photo.">23 seconds: answering a case, then opening one with a photo.</figcaption>
+      data-en="An eye on the buoy: a reply, a case opened with a photo, then the whole interface switches to French."
+      data-fr="Un œil sur la bouée&#8239;: on répond à un appel, on en ouvre un avec une photo, puis toute l'interface bascule en français.">An eye on the buoy: a reply, a case opened with a photo, then the whole interface switches to French.</figcaption>
   </figure>
 
-  <h2 data-en="Why it is small" data-fr="Pourquoi c'est petit"></h2>
+  <h2 data-en="What it replaces" data-fr="Ce qu'elle remplace"></h2>
+  <p class="intro"
+     data-en="osTicket, Zammad, FreeScout and GLPI are ocean liners: a web server, a database server, several containers, gigabytes of memory and a course to hold — to fish thirty people out, two of you. Bouée is a lifeboat: it carries no cargo, it picks people up."
+     data-fr="osTicket, Zammad, FreeScout et GLPI sont des paquebots&#8239;: un serveur web, un serveur de base de données, plusieurs conteneurs, des gigaoctets de mémoire et une route à tenir — pour repêcher une trentaine de personnes à deux. Bouée est une vedette de sauvetage&#8239;: elle ne transporte pas la cargaison, elle repêche.">osTicket, Zammad, FreeScout and GLPI are ocean liners: a web server, a database server, several containers, gigabytes of memory and a course to hold — to fish thirty people out, two of you. Bouée is a lifeboat: it carries no cargo, it picks people up.</p>
+
+  <h2 data-en="Small on purpose" data-fr="Petit, par choix"></h2>
   <div class="points">
     <div class="point">
-      <h3 data-en="Nothing to install alongside" data-fr="Rien à installer à côté">Nothing to install alongside</h3>
-      <p data-en="Python standard library only. No framework, no ORM, no package that breaks on a Tuesday."
-         data-fr="Bibliothèque standard de Python uniquement. Aucun framework, aucun ORM, aucun paquet qui casse un mardi.">Python standard library only. No framework, no ORM, no package that breaks on a Tuesday.</p>
+      <h3 data-en="One container, nothing around it" data-fr="Un conteneur, rien autour">One container, nothing around it</h3>
+      <p data-en="No tugboat: Python standard library only, no framework, no database server, no cache, no message queue. One image, one file. Nothing to update on a regular basis."
+         data-fr="Pas de remorqueur&#8239;: bibliothèque standard de Python uniquement, aucun framework, aucun serveur de base de données, aucun cache, aucune file de messages. Une image, un fichier. Rien à mettre à jour régulièrement.">No tugboat: Python standard library only, no framework, no database server, no cache, no message queue. One image, one file. Nothing to update on a regular basis.</p>
     </div>
     <div class="point">
-      <h3 data-en="A backup is a copy" data-fr="Une sauvegarde, c'est une copie">A backup is a copy</h3>
-      <p data-en="Everything lives in one SQLite file. Copy it, and you have your data back — no dump, no export, no second container."
-         data-fr="Tout tient dans un seul fichier SQLite. On le copie, on a ses données — pas de dump, pas d'export, pas de second conteneur.">Everything lives in one SQLite file. Copy it, and you have your data back — no dump, no export, no second container.</p>
+      <h3 data-en="Your identity, not ours" data-fr="Votre identité, pas la nôtre">Your identity, not ours</h3>
+      <p data-en="No account, no password, no sign-up — so no crew register to keep. Bouée reads the user your reverse proxy has already authenticated: Authelia, authentik, oauth2-proxy, Keycloak. One directory to maintain, and it is not ours."
+         data-fr="Ni compte, ni mot de passe, ni inscription — donc aucun registre d'équipage à tenir. Bouée lit l'utilisateur déjà authentifié par votre reverse proxy&#8239;: Authelia, authentik, oauth2-proxy, Keycloak. Un seul annuaire à maintenir, et ce n'est pas le nôtre.">No account, no password, no sign-up — so no crew register to keep. Bouée reads the user your reverse proxy has already authenticated: Authelia, authentik, oauth2-proxy, Keycloak. One directory to maintain, and it is not ours.</p>
+    </div>
+    <div class="point">
+      <h3 data-en="A backup you can hold" data-fr="Une sauvegarde qu'on peut tenir">A backup you can hold</h3>
+      <p data-en="One SQLite file, backed up hot and encrypted with age — the private key never sits on the server — plus a restore script that checks integrity, schema and row counts before installing anything."
+         data-fr="Un fichier SQLite, sauvegardé à chaud et chiffré avec age — la clé privée n'est jamais sur le serveur — plus un script de restauration qui vérifie l'intégrité, le schéma et le nombre de lignes avant d'installer quoi que ce soit.">One SQLite file, backed up hot and encrypted with age — the private key never sits on the server — plus a restore script that checks integrity, schema and row counts before installing anything.</p>
     </div>
     <div class="point">
       <h3 data-en="Settings of your own" data-fr="Chacun ses réglages">Settings of your own</h3>
-      <p data-en="Four languages, and each person decides what reaches them: their language, whether the team's mail arrives, whether opening a case sends them an acknowledgement. An empty choice follows the instance."
-         data-fr="Quatre langues, et chacun décide de ce qui lui parvient : sa langue, si les mails de l'équipe arrivent, si l'ouverture d'un cas lui envoie un accusé. Un choix vide suit l'instance.">Four languages, and each person decides what reaches them: their language, whether the team's mail arrives, whether opening a case sends them an acknowledgement. An empty choice follows the instance.</p>
+      <p data-en="French, German, Italian and English: each person reads and writes in theirs. They also choose whether the team's mail reaches them and whether opening a case sends them an acknowledgement. If they choose nothing, the instance's setting applies."
+         data-fr="Français, allemand, italien, anglais&#8239;: chacun lit et écrit dans la sienne. Il choisit aussi s'il reçoit les mails de l'équipe et un accusé à l'ouverture d'un cas. Sans choix de sa part, le réglage de l'instance s'applique.">French, German, Italian and English: each person reads and writes in theirs. They also choose whether the team's mail reaches them and whether opening a case sends them an acknowledgement. If they choose nothing, the instance's setting applies.</p>
     </div>
     <div class="point">
       <h3 data-en="The team can be summoned" data-fr="Le S.A.V. se convoque">The team can be summoned</h3>
       <p data-en="One mail per case and per burst of unread replies, only to the people who asked for it and read that box. Writing counts as reading: nobody is summoned for their own reply."
-         data-fr="Un mail par cas et par série de réponses non lues, seulement vers les personnes qui l'ont demandé et lisent cette boîte. Écrire vaut lire : personne n'est convoqué pour sa propre réponse.">One mail per case and per burst of unread replies, only to the people who asked for it and read that box. Writing counts as reading: nobody is summoned for their own reply.</p>
+         data-fr="Un mail par cas et par série de réponses non lues, seulement vers les personnes qui l'ont demandé et lisent cette boîte. Écrire vaut lire&#8239;: personne n'est convoqué pour sa propre réponse.">One mail per case and per burst of unread replies, only to the people who asked for it and read that box. Writing counts as reading: nobody is summoned for their own reply.</p>
+    </div>
+    <div class="point">
+      <h3 data-en="Watertight compartments" data-fr="Des cloisons étanches">Watertight compartments</h3>
+      <p data-en="Each box is a channel tied to a group in your directory: the support team of one service sees only its boxes, everyone else reads nothing. A user opens their case in the box they choose."
+         data-fr="Chaque boîte est un guichet rattaché à un groupe de votre annuaire : le support d'un service ne voit que ses boîtes, les autres ne lisent rien. Un utilisateur ouvre son cas dans la boîte qu'il choisit.">Each box is a channel tied to a group in your directory: the support team of one service sees only its boxes, everyone else reads nothing. A user opens their case in the box they choose.</p>
     </div>
     <div class="point">
       <h3 data-en="An agent says so" data-fr="Un agent le dit">An agent says so</h3>
       <p data-en="When an API token answers in place of a human, its replies carry a permanent &laquo;AI agent&raquo; badge and a notice on its first reply. Drawn from the role in the database, never from the text."
-         data-fr="Quand un jeton d'API répond à la place d'un humain, ses réponses portent une pastille « agent IA » permanente et une mention à sa première réponse. Dessinées depuis le rôle en base, jamais depuis le texte.">When an API token answers in place of a human, its replies carry a permanent «&#160;AI agent&#160;» badge and a notice on its first reply. Drawn from the role in the database, never from the text.</p>
+         data-fr="Quand un jeton d'API répond à la place d'un humain, ses réponses portent une pastille «&#8239;agent IA&#8239;» permanente et une mention à sa première réponse. Dessinées depuis le rôle en base, jamais depuis le texte.">When an API token answers in place of a human, its replies carry a permanent «&#160;AI agent&#160;» badge and a notice on its first reply. Drawn from the role in the database, never from the text.</p>
+    </div>
+    <div class="point">
+      <h3 data-en="The spyglass" data-fr="La longue-vue">The spyglass</h3>
+      <p data-en="An optional Prometheus exporter publishes twelve metrics: open cases, unanswered cases, the longest wait, mails traced. It reads a copy of the database, never talks to the application and opens no port."
+         data-fr="Un exporteur Prometheus facultatif publie douze métriques : fils ouverts, cas sans réponse, attente du plus ancien, mails tracés. Il lit une copie de la base, ne parle jamais à l'application et n'ouvre aucun port.">An optional Prometheus exporter publishes twelve metrics: open cases, unanswered cases, the longest wait, mails traced. It reads a copy of the database, never talks to the application and opens no port.</p>
     </div>
   </div>
 
   <h2 data-en="The two sides" data-fr="Les deux côtés"></h2>
+  <p class="intro"
+     data-en="The castaway's side: their thread, their cases, their replies, their photos, and the acknowledgement telling them their call arrived — a closed case stays in their list until they have read the closing message. The rescuer's side: one list — who is calling, for how long, enough to choose which buoy to pull up first — with archives, search and announcements."
+     data-fr="Côté naufragé&#8239;: son fil, ses cas, ses réponses, ses photos, et l'accusé qui lui dit que son appel est bien arrivé — un cas clos reste dans sa liste jusqu'à ce qu'il ait lu le message de clôture. Côté sauveteur&#8239;: une seule liste, qui appelle et depuis combien de temps, de quoi choisir quelle bouée remonter d'abord — avec archives, recherche et annonces.">The castaway's side: their thread, their cases, their replies, their photos, and the acknowledgement telling them their call arrived — a closed case stays in their list until they have read the closing message. The rescuer's side: one list — who is calling, for how long, enough to choose which buoy to pull up first — with archives, search and announcements.</p>
   <div class="galerie">
     <figure>
       <a href="1-utilisateur.png" target="_blank" rel="noopener">
@@ -198,19 +226,44 @@
     </figure>
   </div>
 
-  <h2 data-en="Run it" data-fr="Le lancer"></h2>
+  <h2 data-en="What it does not do" data-fr="Ce qu'elle ne fait pas"></h2>
+  <ul class="limites">
+    <li data-en="no account, no password: an authentication proxy in front is required — Bouée is a component, not a standalone product."
+        data-fr="ni compte, ni mot de passe&#8239;: un proxy d'authentification en amont est nécessaire — Bouée est un composant, pas un produit autonome.">no account, no password: an authentication proxy in front is required — Bouée is a component, not a standalone product.</li>
+    <li data-en="photos only — JPEG, PNG, WebP, 4 MiB, resized in the browser: no other attachments, no rich text."
+        data-fr="des photos seulement — JPEG, PNG, WebP, 4 Mio, redimensionnées dans le navigateur&#8239;: aucune autre pièce jointe, aucun texte enrichi.">photos only — JPEG, PNG, WebP, 4 MiB, resized in the browser: no other attachments, no rich text.</li>
+    <li data-en="no inbound mail: it notifies, it does not open cases from an address."
+        data-fr="pas de mail entrant&#8239;: elle notifie, elle n'ouvre pas de cas depuis une adresse.">no inbound mail: it notifies, it does not open cases from an address.</li>
+    <li data-en="no SLA, no scheduling, no multiple teams: one instance, one team."
+        data-fr="pas de multi-tenant, pas de SLA, pas de planification&#8239;: une instance, une organisation.">no multi-tenancy, no SLA, no scheduling: one instance, one organisation.</li>
+    <li data-en="no high availability: one process, one file — a choice, not an oversight."
+        data-fr="pas de haute disponibilité&#8239;: un processus, un fichier — un choix, pas un oubli.">no high availability: one process, one file — a choice, not an oversight.</li>
+    <li data-en="the database is not encrypted on disk; the backups are."
+        data-fr="la base n'est pas chiffrée au repos&#8239;; les sauvegardes le sont.">the database is not encrypted on disk; the backups are.</li>
+    <li data-en="no mobile app: the web, responsive."
+        data-fr="pas d'application mobile&#8239;: le web, adaptatif.">no mobile app: the web, responsive.</li>
+  </ul>
+  <p class="fin-limites"
+     data-en="Comfortable with a few dozen people, a hundred at most, and one to five people answering. For a call centre, use Zammad."
+     data-fr="À l'aise avec quelques dizaines de personnes, une centaine au plus, et une à cinq personnes pour répondre. Pour un centre d'appels, prenez Zammad.">Comfortable with a few dozen people, a hundred at most, and one to five people answering. For a call centre, use Zammad.</p>
+
+  <h2 data-en="Into the water" data-fr="Mise à l'eau"></h2>
+  <p class="intro"
+     data-en="This starts a demo instance on port 8000 — no proxy, no configuration: enough to click through. Demo mode grants access without authentication: never enable it on a machine reachable from the internet. A real install is described in Installation: Bouée listens on 8000 without publishing the port and expects your proxy to pass the user's identity."
+     data-fr="Ceci démarre une instance de démonstration sur le port 8000 — sans proxy, sans configuration&#8239;: de quoi cliquer. Le mode démonstration ouvre l'accès sans authentification&#8239;: ne l'activez jamais sur une machine joignable depuis Internet. La vraie installation est décrite dans Installation&#8239;: Bouée écoute sur 8000 sans publier le port et attend de votre proxy qu'il transmette l'identité de l'utilisateur.">This starts a demo instance on port 8000 — no proxy, no configuration: enough to click through. Demo mode grants access without authentication: never enable it on a machine reachable from the internet. A real install is described in Installation: Bouée listens on 8000 without publishing the port and expects your proxy to pass the user's identity.</p>
 <pre><code>docker run --rm -p 8000:8000 -e BOUEE_DEMO=1 -v bouee-demo:/data ghcr.io/reyju2300/bouee:latest</code></pre>
 
   <div class="chiffres">
     <div class="chiffre"><strong>2 985</strong><span data-en="lines of Python" data-fr="lignes de Python">lines of Python</span></div>
-    <div class="chiffre"><strong>0</strong><span data-en="external packages" data-fr="paquet externe">external packages</span></div>
+    <div class="chiffre"><strong>0</strong><span data-en="external packages" data-fr="paquets externes">external packages</span></div>
     <div class="chiffre"><strong>578</strong><span data-en="automated assertions" data-fr="assertions automatiques">automated assertions</span></div>
+    <div class="chiffre"><strong>26 Mo</strong><span data-en="of memory at rest" data-fr="de mémoire au repos">of memory at rest</span></div>
     <div class="chiffre"><strong>MIT</strong><span data-en="license" data-fr="licence">license</span></div>
   </div>
 
   <footer>
-    <span data-en="Built for a home lab. Works for a small team."
-          data-fr="Fait pour un labo domestique. Convient à une petite équipe.">Built for a home lab. Works for a small team.</span>
+    <span data-en="MIT licensed. A buoy for a household, a club, a small business — where a ticket system is an ocean liner to cross a puddle."
+          data-fr="Sous licence MIT. Une bouée pour un foyer, un club, une petite entreprise — là où un système de tickets est un paquebot pour traverser une flaque.">MIT licensed. A buoy for a household, a club, a small business — where a ticket system is an ocean liner to cross a puddle.</span>
     — <a href="https://github.com/reyju2300/bouee">github.com/reyju2300/bouee</a>
   </footer>
 
