@@ -176,10 +176,10 @@ function dessinerPrefs() {
   }
 
   // L'accusé s'écrit à l'ouverture d'un cas : l'équipe n'en ouvre pas.
-  let bascA = null;
+  let bascA = null, caseA = null;
   if (!equipe) {
     bascA = document.createElement('div'); bascA.className = 'bascule';
-    const caseA = document.createElement('input'); caseA.type = 'checkbox'; caseA.id = 'pref_accuse';
+    caseA = document.createElement('input'); caseA.type = 'checkbox'; caseA.id = 'pref_accuse';
     caseA.checked = !moi || moi.accuse !== 'non';
     const labA = document.createElement('label'); labA.htmlFor = 'pref_accuse';
     labA.style.margin = '0'; labA.textContent = "Accusé de réception à l'ouverture d'un cas";
@@ -202,10 +202,8 @@ function dessinerPrefs() {
       const corps = {langue: sel.value, mail: caseM.checked ? 'oui' : 'non'};
       // The acknowledgement box exists for a user only; absent, the preference
       // is left as it was rather than reset to a value nobody asked for.
-      const caseA = document.getElementById('pref_accuse');
       if (caseA) corps.accuse = caseA.checked ? 'oui' : 'non';
-      const r = await api('/api/preferences', {method: 'POST', body: JSON.stringify(corps)});
-      moi = Object.assign(moi || {}, r);
+      await api('/api/preferences', {method: 'POST', body: JSON.stringify(corps)});
       msg.textContent = 'Préférences enregistrées.'; msg.className = 'message ok';
       // The interface follows at once: `i18n.js` repaints and poses the cookie
       // the server reads on the next request.
@@ -276,10 +274,8 @@ function dessiner(d) {
   // `modifie` no longer colours anything: it only warns, at
   // click time, that the displayed delay is not the one the server knows.
   let modifie = false;
-  for (const el of [nb]) {
-    el.addEventListener('input', () => { modifie = true; });
-    el.addEventListener('change', () => { modifie = true; });
-  }
+  nb.addEventListener('input', () => { modifie = true; });
+  nb.addEventListener('change', () => { modifie = true; });
 
   // One-off action: it is not saved, it runs. Hence a
   // separate section, outside the settings group.

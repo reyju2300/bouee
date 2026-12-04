@@ -516,7 +516,7 @@ def langue_de_user(conn, user):
 
 
 def pref_user(conn, user):
-    # Vide = pas de choix, on suit l'instance. Seul lecteur de `preferences`.
+    # Vide = pas de choix, on suit l'instance. Normalise langue, mail et accuse.
     out = {"langue": "", "mail": "", "accuse": "", "email": "", "boxes": "", "agent": ""}
     r = conn.execute("SELECT langue, mail, accuse, email, boxes, agent FROM preferences"
                      " WHERE user=?", (user,)).fetchone()
@@ -674,7 +674,8 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
                 return
             # Le refus personnel l'emporte, clôture comprise ; l'instance reste
             # souveraine dans l'autre sens (mail_actif a déjà tranché plus haut).
-            if pref_user(conn, conv["owner"])["mail"] == "non":
+            pref = pref_user(conn, conv["owner"])
+            if pref["mail"] == "non":
                 log("normal", f"[mail] {conv['owner']!r} ne souhaite pas de mail — rien envoyé")
                 return
             if cfg.get("mail_quand") == "premiere_cloture" and evenement != "cloture":
@@ -715,7 +716,7 @@ def notifier_mail(conv_id, message_id, role, auto, texte, evenement="reponse"):
             # Language of the recipient: their recorded preference. This is where
             # the `preferences` table earns its place — the request comes from the
             # browser of the person answering, not of the one receiving.
-            langue = langue_de_user(conn, conv["owner"])
+            langue = pref["langue"] or LANGUE_REPLI
             sujet_conv = conv["subject"] or tr("votre conversation", langue)
             # A closure is not an answer: the label must say so, otherwise
             # the user looks for a message that does not exist.
@@ -1096,6 +1097,9 @@ def _migrer_v9(conn):
     for nom in ("mail", "accuse", "email", "boxes", "agent"):
         if nom not in colonnes:
             conn.execute(f"ALTER TABLE preferences ADD COLUMN {nom} TEXT NOT NULL DEFAULT ''")
+    # Les deux anti-doublon filtrent sur (conv_id, message_id) ; sans cet index
+    # ils balaient toutes les notifications écrites après la marque de lecture.
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_notif_conv ON notifications(conv_id, message_id)")
 
 
 def init_db():
@@ -1652,7 +1656,7 @@ class Handler(BaseHTTPRequestHandler):
             # The language and the list: the selector only appears if the
             # instance offers several. A recorded preference wins over the
             # browser header, which only serves for the first contact.
-            "langue": self.langue(ident),
+            "langue": self._langue,
             "langues": list(LANGUES),
             # Personal preferences, and whether the instance allows mails at all:
             # the settings page must be able to explain an inactive box without
@@ -1731,7 +1735,7 @@ class Handler(BaseHTTPRequestHandler):
             choix["langue"] = langue
         for cle in ("mail", "accuse"):
             if cle in data:
-                valeur = str(data.get(cle) or "").strip().lower()
+                valeur = _champ(data, cle).lower()
                 if valeur not in ("", "oui", "non"):
                     return self._json(400, {"error": "valeur attendue : oui, non, ou vide"})
                 choix[cle] = valeur
@@ -2039,9 +2043,11 @@ class Handler(BaseHTTPRequestHandler):
                 " WHERE m.conv_id=? AND m.created_at<=? AND m.id>? ORDER BY m.id",
                 (conv_id, int(time.time()), apres)).fetchall()
             # Première réponse d'un agent : l'interface y pose la mention IA.
-            premier_agent = conn.execute(
-                "SELECT MIN(id) FROM messages WHERE conv_id=? AND role='agent'",
-                (conv_id,)).fetchone()[0]
+            premier_agent = None
+            if any(m["role"] == "agent" for m in msgs):
+                premier_agent = conn.execute(
+                    "SELECT MIN(id) FROM messages WHERE conv_id=? AND role='agent'",
+                    (conv_id,)).fetchone()[0]
             top = msgs[-1]["id"] if msgs else 0
             col = "agent_read_upto" if ident["agent"] else "user_read_upto"
             conn.execute(f"UPDATE conversations SET {col}=? WHERE id=? AND {col}<?",
@@ -2155,7 +2161,7 @@ class Handler(BaseHTTPRequestHandler):
         if "mail_simulation" in data:
             valide["mail_simulation"] = "1" if booleen(data["mail_simulation"]) else "0"
         if "mail_contenu" in data:
-            v = str(data["mail_contenu"]).strip()
+            v = _champ(data, "mail_contenu")
             if v not in ("resume", "complet"):
                 return self._json(400, {"error": "contenu attendu : resume ou complet"})
             valide["mail_contenu"] = v
@@ -2170,12 +2176,12 @@ class Handler(BaseHTTPRequestHandler):
             for langue in LANGUES:
                 cle = f"{base}_{langue}"
                 if cle in data:
-                    v = str(data[cle]).strip()
+                    v = _champ(data, cle)
                     if len(v) > maxi:
                         return self._json(400, {"error": f"texte trop long ({maxi} caractères max)"})
                     valide[cle] = v
         if "mail_quand" in data:
-            v = str(data["mail_quand"]).strip()
+            v = _champ(data, "mail_quand")
             if v not in ("tout", "premiere_cloture", "jamais"):
                 return self._json(400, {"error": "valeur attendue : tout, premiere_cloture ou jamais"})
             valide["mail_quand"] = v
@@ -2301,7 +2307,7 @@ class Handler(BaseHTTPRequestHandler):
         if data is None:
             return self._json(400, {"error": "format invalide"})
         titre = _champ(data, "title", maxi=MAX_SUJET)
-        corps = str(data.get("body") or "").strip()
+        corps = _champ(data, "body")
         if not titre or not corps:
             return self._json(400, {"error": "titre et texte sont nécessaires"})
         if len(corps) > 2000:
@@ -2317,7 +2323,7 @@ class Handler(BaseHTTPRequestHandler):
             cur = conn.execute(
                 "INSERT INTO annonces(box, title, body, author, created_at, starts_at, ends_at, active)"
                 " VALUES(?,?,?,?,?,?,?,1)",
-                (str(data.get("box") or ""), titre, corps,
+                (_champ(data, "box"), titre, corps,
                  ident["name"] or ident["user"], now, now, now + jours * 86400))
         log("normal", f"annonce publiée par {ident['user']} : {titre!r} ({jours} j)")
         return self._json(201, {"ok": True, "id": cur.lastrowid, "jours": jours})
@@ -2548,11 +2554,12 @@ class Handler(BaseHTTPRequestHandler):
                 # only for a user message. It carries `auto=1` so
                 # that the `sans réponse` counters do not take it for an
                 # answer from the support team.
-                if role == "user" and pref_user(conn, ident["user"])["accuse"] != "non":
+                pref = pref_user(conn, ident["user"]) if role == "user" else {}
+                if pref and pref["accuse"] != "non":
                     # The acknowledgement is read by the person who has just written: it is their
                     # language, not the one of the administrator.
                     texte_accuse = texte_reglage(cfg, "accuse_texte",
-                                                 langue_de_user(conn, ident["user"]))
+                                                 pref["langue"] or LANGUE_REPLI)
                     if texte_accuse:
                         # The acknowledgement is written right away (so the write
                         # verification covers it), but dated a few seconds
@@ -2798,9 +2805,10 @@ class Handler(BaseHTTPRequestHandler):
                              (new_id, ref))
         # "Photo" is the same word in the four languages of the instance: the
         # mail describes a message that carries no text.
-        notifier_mail_async(conv_id, new_id, role, False, body or "Photo")
         if role == "user":
             notifier_sav_async(conv_id, new_id)
+        else:
+            notifier_mail_async(conv_id, new_id, role, False, body or "Photo")
         return self._json(200, {"ok": True, "id": new_id, "role": role})
 
     # ---------- agent tokens -----------------------------------------------

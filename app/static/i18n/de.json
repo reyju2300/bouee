@@ -224,7 +224,6 @@
  "Le fichier n’est pas une image": "Die Datei ist kein Bild",
  "Photo trop lourde (4 Mo maximum)": "Foto zu groß (maximal 4 MB)",
  "message automatique": "automatische Nachricht",
- "Envoyer un accusé de réception à l'ouverture d'un cas": "Beim Öffnen eines Falls eine Empfangsbestätigung senden",
  "Clôture automatique après N jours d'inactivité (0 = jamais)": "Automatisches Schließen nach N Tagen Inaktivität (0 = nie)",
  "Prévenir l'utilisateur par mail quand le S.A.V. répond": "Den Benutzer per E-Mail benachrichtigen, wenn der Support antwortet",
  "Contenu du mail : resume (générique + lien) ou complet (texte réel)": "Inhalt der E-Mail: resume (allgemein + Link) oder complet (tatsächlicher Text)",

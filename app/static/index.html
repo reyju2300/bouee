@@ -138,21 +138,6 @@
     form textarea{flex:1 1 100%}
   }
   @media(min-width:701px){ #retour{display:none !important} }
-  /* Language selector: as discreet as the other header controls,
-     and it only appears when the instance offers several languages. */
-  /* Back to the original icon, tinted. `filter` also applies to colour
-     glyphs: it is the only way to get a blue emoji. */
-  .globe{font-size:1rem;line-height:1;filter:grayscale(1) brightness(.55)
-    sepia(1) saturate(6) hue-rotate(185deg)}
-  .panneau-langue{position:fixed;z-index:40;
-    background:var(--card,#1b1b1e);border:1px solid var(--line,#333);
-    border-radius:8px;padding:.25rem;display:flex;flex-direction:column;
-    min-width:9rem;box-shadow:0 6px 24px rgba(0,0,0,.45)}
-  .panneau-langue button{background:none;border:0;color:var(--text,#e8e8ea);
-    text-align:left;padding:.4rem .6rem;border-radius:6px;font:inherit;
-    font-size:.85rem;cursor:pointer}
-  .panneau-langue button:hover{background:rgba(255,255,255,.08)}
-  .panneau-langue button[aria-current="true"]{font-weight:600;color:#63b76a}
 </style>
 <script src="/i18n.js"></script>
 <script src="/ui.js"></script>
